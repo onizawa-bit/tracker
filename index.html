@@ -418,7 +418,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-02 夜（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-02b</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -634,6 +634,7 @@
   <!-- GRAPH -->
   <div class="view" id="view-graph">
     <select id="graphSel"></select>
+    <div class="chips tband" id="tRangeSel" style="display:none"></div>
     <div class="chips tband" id="tBandSel" style="display:none"></div>
     <svg id="graph" viewBox="0 0 620 300"></svg>
     <div class="hint" id="graphNote"></div>
@@ -682,7 +683,7 @@ const MENU=[
   {part:"腕",label:"腕＋肩",theme:"胸軽め",muscles:["側部","後部","二頭","三頭","胸"],note:"腕＋肩（側部・後部の3回目）＋胸軽め。時間がない週はこのメニューを飛ばしてよい。約16セット。",
    recNote:"増量期(12月〜)：フィジークは腕が全ポーズで見えるので強化。二頭は背中Bのケーブルとこのメニューのダンベルで刺激を変える。カールとプレスダウンは肘を体の横に固定し、反動なしで下ろし切る。インクラインは胸＋側部の日より軽い重量で丁寧に。",
    rec:[{n:"インクライン・ダンベルプレス",s:"2×10-12"},{n:"★ケーブル・サイドレイズ（片腕）",s:"4×15-20"},{n:"リバースペックフライ",s:"4×15-20"},{n:"ダンベル・カール",s:"3×10-12"},{n:"ケーブル・プレスダウン",s:"3×10-12"}],
-   ex:[{n:"インクライン・ダンベルプレス",t:"胸2回目・軽め ｜ 10–12回",w:15},{n:"★ケーブル・サイドレイズ（片腕）",t:"側部3回目 ｜ 15–20回。10kgで回数が落ちたら残りはダンベル・サイドレイズへ（セット数は合算）",w:12.5,star:true},{n:"リバースペックフライ",t:"肩後部3回目 ｜ 15–20回",w:30},{n:"ダンベル・カール",t:"二頭・立位。上げながら手首を外へ返す。両手同時でも交互でもOK、反動なし ｜ 10–12回"},{n:"ケーブル・プレスダウン",t:"三頭 ｜ 10–12回"},{n:"ダンベル・サイドレイズ",t:"ケーブル10kgで回数が落ちた後の残りのセット、またはケーブルが無い・混んでいる時：合わせて 4×15-20。両手で持ち、少し前傾して小指側から真横へ肩の高さまで。反動なし、下ろしはゆっくり ｜ 15–20回",alt:"ケーブル・サイドレイズ",altOf:"★ケーブル・サイドレイズ（片腕）"},{n:"ダンベル・リアレイズ",t:"リバースペックフライが混んでいる時：同じセット数。ベンチ30〜45度にうつ伏せで胸を当て、腕を真横へ肩の高さまで。肩甲骨は寄せすぎない、反動なし ｜ 15–20回",alt:"リバースペックフライ",altOf:"リバースペックフライ"},{n:"ニュートラルDBエクステンション",t:"混雑時：プレスダウンの代わりに ｜ 12–15回",alt:"プレスダウン",altOf:"ケーブル・プレスダウン"}],
+   ex:[{n:"インクライン・ダンベルプレス",t:"胸2回目・軽め ｜ 10–12回",w:15},{n:"★ケーブル・サイドレイズ（片腕）",t:"側部3回目 ｜ 15–20回。10kgで回数が落ちたら残りはダンベル・サイドレイズへ（セット数は合算）",w:12.5,star:true},{n:"リバースペックフライ",t:"肩後部3回目 ｜ 15–20回",w:30},{n:"ダンベル・カール",t:"二頭・立位。上げながら手首を外へ返す。両手同時でも交互でもOK、反動なし ｜ 10–12回"},{n:"ケーブル・プレスダウン",t:"三頭 ｜ 10–12回"},{n:"シーテッドインクラインマシン（アウンズ）",t:"インクラインDBの代わりに同じ 2×10-12（胸2回目・軽め・固定軌道。気分で選んでOK）",alt:"インクライン・ダンベルプレス",altOf:"インクライン・ダンベルプレス"},{n:"ダンベル・サイドレイズ",t:"ケーブル10kgで回数が落ちた後の残りのセット、またはケーブルが無い・混んでいる時：合わせて 4×15-20。両手で持ち、少し前傾して小指側から真横へ肩の高さまで。反動なし、下ろしはゆっくり ｜ 15–20回",alt:"ケーブル・サイドレイズ",altOf:"★ケーブル・サイドレイズ（片腕）"},{n:"ダンベル・リアレイズ",t:"リバースペックフライが混んでいる時：同じセット数。ベンチ30〜45度にうつ伏せで胸を当て、腕を真横へ肩の高さまで。肩甲骨は寄せすぎない、反動なし ｜ 15–20回",alt:"リバースペックフライ",altOf:"リバースペックフライ"},{n:"ニュートラルDBエクステンション",t:"混雑時：プレスダウンの代わりに ｜ 12–15回",alt:"プレスダウン",altOf:"ケーブル・プレスダウン"}],
    off:[{n:"ケーブル・バイセプスカール",t:"→ 背中Bで実施（このメニューではダンベル・カール）",w:35,kind:"other"},{n:"レッグカール",t:"→ 脚で実施（脚は維持）",w:30,kind:"other"},{n:"レッグプレスプレートマシンアウンズ",t:"→ 脚で実施",w:80,kind:"other"},{n:"プリチャーカール",t:"増量期はやらない（肘保護）",kind:"no"}]},
   {part:"合同",label:"合同練習",theme:"BIG3",muscles:["胸","脚","上背","腰"],rest:180,trainer:true,note:"トレーナーとの合同練習（BIG3）。セット・回数・重量はトレーナーの指示どおり。3種目目はデッドリフト／ベントオーバーロー／Tバーローのどれか1つ。休憩は3分。",
    recNote:"増量期(12月〜)：重量を扱う日。左肩に違和感があればベンチは手幅をやや狭く・下ろしを浅く。デッドリフトはこの日（指導下）だけ、腰は中立。翌日は脚・胸＋側部・背中Bを避ける（メニューボタンの「◯日前」が目安）。",
@@ -2191,7 +2192,7 @@ const app={
       sel.value="tT";sel.onchange=()=>this.draw(sel.value);}
     this.draw(sel.value||"tT");this.renderWeekly();},
   // 週の推定アルコール総量（左軸・棒）と、その週の HDL（右軸・折れ線）。11/16 以降
-  drawAlcHdl(){const svg=document.getElementById("graph"),note=document.getElementById("graphNote");const ws=this.alcWeeks();
+  drawAlcHdl(){const svg=document.getElementById("graph"),note=document.getElementById("graphNote");const ws=this.alcWeeks();svg.setAttribute("viewBox","0 0 620 300");
     if(!ws.length){svg.innerHTML=`<text x="310" y="150" text-anchor="middle" fill="#9aa0a8" font-size="15">記録がありません</text>`;note.textContent="";return;}
     const W=620,H=300,pl=48,pr=48,pt=30,pb=42;const n=ws.length;const bw=(W-pl-pr)/n;
     const gmax=Math.max(100,...ws.map(w=>w.total))*1.15;const hd=ws.filter(w=>w.hdl!=null).map(w=>w.hdl);const hmin=Math.min(40,...hd)-5,hmax=Math.max(60,...hd)+5;
@@ -2211,16 +2212,69 @@ const app={
     svg.innerHTML=g;
     const pairs=ws.filter(w=>w.hdl!=null&&w.days>=7);
     note.textContent=`推定・暫定閾値${this.alcThreshold()}g。*＝進行中の週。棒の下の赤字＝飲酒日数。狙いは「週○gを超えるとHDLが落ちる」本人固有の境目を出すこと（${pairs.length?pairs.length+"週分の対応あり":"対応データはまだなし。水曜の採血がたまると線が伸びます"}）。`;},
+  // ---- 総T の下の注射・内服の帯。データは DB.meds（注射・単発）と DB.ongoing（連日内服）を読むだけ ----
+  tMedLanes(pts,W,pl,pr,pt,plotB){const DAY=864e5,t=d=>new Date(d+"T00:00:00").getTime();
+    const esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const short=n=>String(n).replace(/デポー?$/,"").replace(/\/Cernos/,"").replace(/^ネビド$/,"ネビド");
+    const rg=this.tRanges.find(r=>r[0]===this.tRangeMode());
+    let x1=t(todayStr());let x0=rg[2]?x1-rg[2]*DAY:Math.min(...pts.map(p=>t(p.date)),...(DB.meds||[]).filter(m=>m&&m.date).map(m=>t(m.date)),x1);
+    if(x1-x0<28*DAY)x0=x1-28*DAY;const from=new Date(x0).toISOString().slice(0,10);x0-=4*DAY;x1+=4*DAY;
+    const Xm=ms=>pl+(W-pl-pr)*(ms-x0)/(x1-x0),X=d=>Xm(t(d)),inWin=d=>t(d)>=x0&&t(d)<=x1;
+    const isInj=m=>m.cls==="short"||m.cls==="depot"||/hCG/i.test(m.name||"");
+    const meds=(DB.meds||[]).filter(m=>m&&m.date&&inWin(m.date)).slice().sort((a,b)=>a.date<b.date?-1:1);
+    const inj=meds.filter(isInj),single=meds.filter(m=>!isInj(m));
+    const ong=(DB.ongoing||[]).filter(o=>o&&o.start&&t(o.start)<=x1&&(!o.end||t(o.end)>=x0)).slice().sort((a,b)=>a.start<b.start?-1:1);
+    const rows=[];[...ong.map(o=>o.name),...single.map(m=>m.name)].forEach(n=>{if(n&&!rows.includes(n))rows.push(n);});
+    let grid="",g="";
+    // 月の目盛り
+    const m0=new Date(x0);let mm=new Date(m0.getFullYear(),m0.getMonth()+1,1);
+    while(mm.getTime()<x1){const xx=Xm(mm.getTime());grid+=`<line x1="${xx}" y1="${pt}" x2="${xx}" y2="${plotB}" stroke="#f3f0e8"/>`;g+=`<text x="${xx}" y="${plotB+14}" text-anchor="middle" font-size="9" fill="#9aa0a8">${mm.getMonth()+1}月</text>`;mm=new Date(mm.getFullYear(),mm.getMonth()+1,1);}
+    // 注射：▲。ラベルは各薬の最初と、量が変わった日・最後の注射だけ（毎週の注射で文字が重ならないように）
+    const iy=plotB+30;
+    g+=`<text x="${pl-5}" y="${iy+4}" text-anchor="end" font-size="9" font-weight="700" fill="#c46a1f">注射</text><line x1="${pl}" y1="${iy}" x2="${W-pr}" y2="${iy}" stroke="#eadfce"/>`;
+    // 文字：期間を絞ると全部の注射に「日付 量」が出る。薬名は前の注射と薬が変わったときだけ。
+    // 込み合うときは「各薬の最初・量が変わった日・最後」を先に置き、残りは空いている所だけ（3段まで）
+    const lab=[];let prevNm="";const prevDose={};
+    inj.forEach((m,i)=>{const xx=X(m.date),dep=m.cls==="depot",col=dep?"#9c4a14":"#e89042",sz=dep?7:5.5;
+      grid+=`<line x1="${xx}" y1="${pt}" x2="${xx}" y2="${plotB}" stroke="${col}" stroke-width="1" stroke-dasharray="3 3" opacity=".35"/>`;
+      g+=`<path d="M${xx-sz} ${iy+sz} L${xx+sz} ${iy+sz} L${xx} ${iy-sz} Z" fill="${col}"/>`;
+      const nm=short(m.name),isLast=!inj.slice(i+1).some(x=>short(x.name)===nm);
+      const key=prevDose[nm]!==m.dose||isLast,full=nm!==prevNm||prevDose[nm]!==m.dose;
+      lab.push({xx,col,key,txt:`${m.date.slice(5).replace("-","/")}${full?" "+nm:""} ${m.dose}`});prevNm=nm;prevDose[nm]=m.dose;});
+    const occ=[[],[],[]];const fits=(lv,a,b)=>occ[lv].every(([p,q])=>b+5<p||a>q+5);
+    [...lab.filter(l=>l.key),...lab.filter(l=>!l.key)].forEach(l=>{const tw=[...l.txt].reduce((w,c)=>w+(c.charCodeAt(0)>255?9:5.2),0);
+      const anc=l.xx<pl+tw/2?"start":l.xx>W-pr-tw/2?"end":"middle",tx=anc==="start"?l.xx-6:anc==="end"?l.xx+6:l.xx;
+      const a=anc==="start"?tx:anc==="end"?tx-tw:tx-tw/2,b=a+tw,lv=[0,1,2].find(v=>fits(v,a,b));if(lv==null)return;occ[lv].push([a,b]);
+      g+=`<text x="${tx}" y="${iy+20+lv*11}" text-anchor="${anc}" font-size="9" font-weight="700" fill="${l.col}" paint-order="stroke" stroke="#fff" stroke-width="3">${esc(l.txt)}</text>`;});
+    if(!inj.length)g+=`<text x="${pl+4}" y="${iy+14}" font-size="9" fill="#9aa0a8">この期間の注射の記録はありません</text>`;
+    // 内服：連日内服は帯、単発の内服は●。1薬1行
+    const oy0=iy+62,rh=24,cols={serm:"#7a4f9a",care:"#2f7d8c"};
+    if(rows.length)g+=`<text x="${pl-5}" y="${oy0+4}" text-anchor="end" font-size="9" font-weight="700" fill="#2f7d8c">内服</text>`;
+    rows.forEach((n,r)=>{const y=oy0+r*rh;
+      g+=`<text x="${pl+2}" y="${y-6}" font-size="9" font-weight="700" fill="#1a3a5c">${esc(n)}</text>`;
+      ong.filter(o=>o.name===n).forEach(o=>{const a=Math.max(X(o.start),pl),b=Math.min(X(o.end||todayStr()),W-pr);if(b<a)return;const col=cols[o.cls]||"#2f7d8c";
+        g+=`<rect x="${a}" y="${y-3}" width="${Math.max(b-a,3)}" height="7" rx="3.5" fill="${col}" opacity=".75"/>`;
+        if(o.dose)g+=`<text x="${b-2}" y="${y-6}" text-anchor="end" font-size="8.5" fill="${col}" font-weight="700">${esc(o.dose)}${o.end?"（〜"+esc(o.end.slice(5).replace("-","/"))+"）":""}</text>`;});
+      single.filter(m=>m.name===n).forEach(m=>{const col=cols[m.cls]||"#2f7d8c";g+=`<circle cx="${X(m.date)}" cy="${y}" r="3.5" fill="${col}"/>`;});});
+    const h=(rows.length?oy0+(rows.length-1)*rh+14:iy+54)-plotB;
+    return {X,from,grid,svg:g,h,legend:"横軸は日付。▲＝注射（薄いオレンジ＝エナルモン等・濃い＝ネビド等。文字は込み合うと量が変わった日と最後を優先。期間を絞ると全部出ます）／帯＝連日内服（右端の数字＝量）／●＝単発の内服"};},
   // ---- 総T の目標帯（表示の選択は端末ごとに別キーへ保存。anzu_tracker_v1 には触れない） ----
   tBandKey:"anzu_tracker_tband",
   tBands:{cruise:{n:"クルーズ期／生涯TRT",lo:450,hi:600,c:"#3B82F6"},cut:{n:"減量・競技期",lo:1800,hi:2200,c:"#10B981"},bulk:{n:"バルク期",lo:2000,hi:2400,c:"#F59E0B"}},
   tBandCap:2500,
   tBandMode(){let m="bulk";try{const v=localStorage.getItem(this.tBandKey);if(["cruise","cut","bulk","all","none"].includes(v))m=v;}catch(e){}return m;},
   setTBand(m){try{localStorage.setItem(this.tBandKey,m);}catch(e){}this.draw("tT");},
+  // 総T の表示期間（端末ごとに別キー。anzu_tracker_v1 には触れない）
+  tRangeKey:"anzu_tracker_trange",
+  tRanges:[["3m","3か月",92],["6m","6か月",183],["1y","1年",365],["2y","2年",730],["all","全期間",0]],
+  tRangeMode(){let m="1y";try{const v=localStorage.getItem(this.tRangeKey);if(this.tRanges.some(r=>r[0]===v))m=v;}catch(e){}return m;},
+  setTRange(m){try{localStorage.setItem(this.tRangeKey,m);}catch(e){}this.draw("tT");},
+  renderTRangeSel(show){const el=document.getElementById("tRangeSel");if(!el)return;el.style.display=show?"flex":"none";if(!show)return;const cur=this.tRangeMode();
+    el.innerHTML=`<span style="font-size:11px;color:var(--mute);align-self:center;margin-right:2px;">期間</span>`+this.tRanges.map(([k,t])=>`<button class="chip${k===cur?" on":""}" onclick="app.setTRange('${k}')">${t}</button>`).join("");},
   renderTBandSel(show){const el=document.getElementById("tBandSel");if(!el)return;el.style.display=show?"flex":"none";if(!show)return;const cur=this.tBandMode();
     el.innerHTML=[["cruise","クルーズ"],["cut","減量・競技"],["bulk","バルク"],["all","すべて表示"],["none","非表示"]].map(([k,t])=>`<button class="chip${k===cur?" on":""}" onclick="app.setTBand('${k}')">${t}</button>`).join("");},
   draw(key){
-    this.renderTBandSel(key==="tT");
+    this.renderTBandSel(key==="tT");this.renderTRangeSel(key==="tT");
     if(key==="alc_hdl"){this.drawAlcHdl();return;}
     let pts=[],range=null,alert=null,unit="",title="",alertLabel="閾値",extraNote="";
     if(key.startsWith("nu_")){const g=this.nutriGoal();const f=key.slice(3);
@@ -2248,8 +2302,13 @@ const app={
     else{const def=LAB_ALL.find(l=>l.k===key);if(def){range=(def.lo!=null)?[def.lo,def.hi]:null;alert=def.alert;unit=def.u;title=def.n;}
       DB.labs.forEach(x=>{if(x.vals[key]!=null)pts.push({date:x.date,v:x.vals[key]});});}
     const svg=document.getElementById("graph"),note=document.getElementById("graphNote");
-    if(pts.length<1){svg.innerHTML=`<text x="310" y="150" text-anchor="middle" fill="#9aa0a8" font-size="15">記録がありません</text>`;note.textContent="";return;}
+    if(pts.length<1){svg.setAttribute("viewBox","0 0 620 300");svg.innerHTML=`<text x="310" y="150" text-anchor="middle" fill="#9aa0a8" font-size="15">記録がありません</text>`;note.textContent="";return;}
     const W=620,H=300,pl=48,pr=22,pt=26,pb=42;
+    // 総T は日付の比で横軸をとり、グラフの下に注射と内服の帯を足す（2026-12-02 本人「患者用アプリのように」）
+    const isT=key==="tT";let lanes=null;if(isT){pts.sort((a,b)=>a.date<b.date?-1:1);lanes=this.tMedLanes(pts,W,pl,pr,pt,H-pb);const all=pts.length;pts=pts.filter(p=>p.date>=lanes.from);
+      if(!pts.length){svg.setAttribute("viewBox","0 0 620 300");svg.innerHTML=`<text x="310" y="150" text-anchor="middle" fill="#9aa0a8" font-size="15">この期間の採血はありません（期間を広げてください）</text>`;note.textContent="";return;}
+      if(pts.length<all)extraNote=(extraNote?extraNote+"｜ ":"")+`表示期間外の採血 ${all-pts.length}回は省略`;}
+    svg.setAttribute("viewBox",`0 0 ${W} ${H+(lanes?lanes.h:0)}`);
     const vs=pts.map(p=>p.v);let vmin=Math.min(...vs),vmax=Math.max(...vs);
     if(range){vmin=Math.min(vmin,range[0]);vmax=Math.max(vmax,range[1]);}
     if(alert)vmax=Math.max(vmax,alert);
@@ -2259,7 +2318,7 @@ const app={
     if(isPunctAxis){vmin=0;vmax=100;pad=0;}
     vmin-=pad;vmax+=pad;
     if(key==="tT")vmin=Math.max(vmin,0); // 総Tの軸がマイナスに出ないように
-    const X=i=>pl+(W-pl-pr)*(pts.length===1?0.5:i/(pts.length-1));
+    const X=lanes?(i=>lanes.X(pts[i].date)):(i=>pl+(W-pl-pr)*(pts.length===1?0.5:i/(pts.length-1)));
     const Y=v=>H-pb-(v-vmin)/((vmax-vmin)||1)*(H-pt-pb);
     let g="";
     const isPunct=(key==="punct_week"||key==="punct_day");
@@ -2279,6 +2338,7 @@ const app={
     if(key==="TG"){const bi=pts.findIndex(p=>p.date>="2026-11-18");if(bi>0){const bx=(X(bi-1)+X(bi))/2;g+=`<line x1="${bx}" y1="${pt}" x2="${bx}" y2="${H-pb}" stroke="#2f7d8c" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${bx+3}" y="${pt+10}" font-size="8.5" fill="#2f7d8c" font-weight="700">11/18〜 朝空腹</text>`;}}
     for(let k=0;k<=3;k++){const yy=pt+(H-pt-pb)*k/3,val=vmax-(vmax-vmin)*k/3;
       g+=`<line x1="${pl}" y1="${yy}" x2="${W-pr}" y2="${yy}" stroke="#f0ede5"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" font-size="9" fill="#9aa0a8">${val>=1000?Math.round(val):val.toFixed(val<10?1:0)}</text>`;}
+    if(lanes)g+=lanes.grid;
     // solid path (skip noise)
     let path="",pen=false;pts.forEach((p,i)=>{if(p.noise){pen=false;return;}path+=(pen?"L":"M")+X(i).toFixed(1)+" "+Y(p.v).toFixed(1)+" ";pen=true;});
     g+=`<path d="${path}" fill="none" stroke="#c46a1f" stroke-width="2.5" stroke-linejoin="round"/>`;
@@ -2290,12 +2350,14 @@ const app={
       let col="#c46a1f";if(range&&!isPunct){if(p.v>range[1])col="#c0392b";else if(p.v<range[0])col="#2f6fae";}
       g+=`<circle cx="${X(i)}" cy="${Y(p.v)}" r="4" fill="#fff" stroke="${col}" stroke-width="2"/><text x="${X(i)}" y="${Y(p.v)-8}" text-anchor="middle" font-size="9" font-weight="700" fill="#1a3a5c">${p.v}</text>`;});
     // x labels (thin)
-    pts.forEach((p,i)=>{if(pts.length>8&&i%2)return;g+=`<text x="${X(i)}" y="${H-pb+16}" text-anchor="middle" font-size="8" fill="#9aa0a8">${p.date.slice(5)}</text>`;});
+    if(lanes)g+=lanes.svg;
+    else pts.forEach((p,i)=>{if(pts.length>8&&i%2)return;g+=`<text x="${X(i)}" y="${H-pb+16}" text-anchor="middle" font-size="8" fill="#9aa0a8">${p.date.slice(5)}</text>`;});
     g+=`<text x="${pl}" y="16" font-size="11" font-weight="800" fill="#1a3a5c">${title} (${unit})</text>`;
     svg.innerHTML=g;
     const f=pts.filter(p=>!p.noise);
     if(f.length>1){const d=(f[f.length-1].v-f[0].v).toFixed(1);note.textContent=`${f[0].v} → ${f[f.length-1].v} ${unit}（${d>=0?"+":""}${d}）${key==="Ht"?"｜ 50%で瀉血・飲水を":""}${key.startsWith("tr_")?"｜ 右肩上がりなら過負荷OK":""}`;}
     else note.textContent="";
+    if(lanes&&lanes.legend)note.textContent+=(note.textContent?"｜ ":"")+lanes.legend;
     if(key==="tT"&&this.tBandMode()!=="none")note.textContent+=(note.textContent?"｜ ":"")+"帯：クルーズ450〜600＝Endocrine Society 2018 の mid-normal、減量・競技1,800〜2,200／バルク2,000〜2,400＝憲法v21の目標。赤破線＝上限2,500。緑の淡い帯＝検査会社の基準域";
     if(key==="TG")note.textContent+=(note.textContent?"｜ ":"")+"※ 2026-11-18以降は水曜朝・空腹で採血。それ以前（食後含む）の値とは直接比較できません";
     if(extraNote)note.textContent+=(note.textContent?"｜ ":"")+extraNote;},
