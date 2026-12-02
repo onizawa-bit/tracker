@@ -367,6 +367,8 @@
   .kpi2 .l{font-size:10.5px;color:var(--mute);font-weight:700;margin-top:3px;}
   .kpi2 .s{font-size:10.5px;color:var(--ink);margin-top:2px;}
   .chips .chip.sm{padding:5px 11px;font-size:12px;}
+  .chips.tband{margin:8px 0 2px;gap:4px;}
+  .chips.tband .chip{padding:4px 8px;font-size:11.5px;}
   .nu-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;}
   .nu-grid .labfld input{padding:8px 4px;font-size:14px;}
   .nu-row{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:6px;}
@@ -623,6 +625,7 @@
   <!-- GRAPH -->
   <div class="view" id="view-graph">
     <select id="graphSel"></select>
+    <div class="chips tband" id="tBandSel" style="display:none"></div>
     <svg id="graph" viewBox="0 0 620 300"></svg>
     <div class="hint" id="graphNote"></div>
     <div class="sec-t" style="margin-top:18px;">📊 週次サマリー・推定TDEE</div>
@@ -2148,7 +2151,16 @@ const app={
     svg.innerHTML=g;
     const pairs=ws.filter(w=>w.hdl!=null&&w.days>=7);
     note.textContent=`推定・暫定閾値${this.alcThreshold()}g。*＝進行中の週。棒の下の赤字＝飲酒日数。狙いは「週○gを超えるとHDLが落ちる」本人固有の境目を出すこと（${pairs.length?pairs.length+"週分の対応あり":"対応データはまだなし。水曜の採血がたまると線が伸びます"}）。`;},
+  // ---- 総T の目標帯（表示の選択は端末ごとに別キーへ保存。anzu_tracker_v1 には触れない） ----
+  tBandKey:"anzu_tracker_tband",
+  tBands:{cruise:{n:"クルーズ期／生涯TRT",lo:450,hi:600,c:"#3B82F6"},cut:{n:"減量・競技期",lo:1800,hi:2200,c:"#10B981"},bulk:{n:"バルク期",lo:2000,hi:2400,c:"#F59E0B"}},
+  tBandCap:2500,
+  tBandMode(){let m="bulk";try{const v=localStorage.getItem(this.tBandKey);if(["cruise","cut","bulk","all","none"].includes(v))m=v;}catch(e){}return m;},
+  setTBand(m){try{localStorage.setItem(this.tBandKey,m);}catch(e){}this.draw("tT");},
+  renderTBandSel(show){const el=document.getElementById("tBandSel");if(!el)return;el.style.display=show?"flex":"none";if(!show)return;const cur=this.tBandMode();
+    el.innerHTML=[["cruise","クルーズ"],["cut","減量・競技"],["bulk","バルク"],["all","すべて表示"],["none","非表示"]].map(([k,t])=>`<button class="chip${k===cur?" on":""}" onclick="app.setTBand('${k}')">${t}</button>`).join("");},
   draw(key){
+    this.renderTBandSel(key==="tT");
     if(key==="alc_hdl"){this.drawAlcHdl();return;}
     let pts=[],range=null,alert=null,unit="",title="",alertLabel="閾値",extraNote="";
     if(key.startsWith("nu_")){const g=this.nutriGoal();const f=key.slice(3);
@@ -2181,15 +2193,27 @@ const app={
     const vs=pts.map(p=>p.v);let vmin=Math.min(...vs),vmax=Math.max(...vs);
     if(range){vmin=Math.min(vmin,range[0]);vmax=Math.max(vmax,range[1]);}
     if(alert)vmax=Math.max(vmax,alert);
+    if(key==="tT")vmax=Math.max(vmax,this.tBandCap); // 上限2,500は常に軸に入れる。帯は軸を動かさない（軸はデータ基準・帯は軸でクリップ）
     const isPunctAxis=(key==="punct_week"||key==="punct_day");
     let pad=(vmax-vmin)*0.12||1;
     if(isPunctAxis){vmin=0;vmax=100;pad=0;}
     vmin-=pad;vmax+=pad;
+    if(key==="tT")vmin=Math.max(vmin,0); // 総Tの軸がマイナスに出ないように
     const X=i=>pl+(W-pl-pr)*(pts.length===1?0.5:i/(pts.length-1));
     const Y=v=>H-pb-(v-vmin)/((vmax-vmin)||1)*(H-pt-pb);
     let g="";
     const isPunct=(key==="punct_week"||key==="punct_day");
-    if(range&&!isPunct){const yH=Y(range[1]),yL=Y(range[0]);g+=`<rect x="${pl}" y="${yH}" width="${W-pl-pr}" height="${yL-yH}" fill="#dbe5da" opacity="0.5"/>`;}
+    if(range&&!isPunct){const yH=Y(range[1]),yL=Y(range[0]);g+=`<rect x="${pl}" y="${yH}" width="${W-pl-pr}" height="${yL-yH}" fill="#dbe5da" opacity="0.5"/>`;
+      if(key==="tT")g+=`<text x="${W-pr-3}" y="${yL-4}" text-anchor="end" font-size="8.5" fill="#6f8a6c" paint-order="stroke" stroke="#fff" stroke-width="3">基準域 ${range[0]}〜${range[1]}</text>`;}
+    if(key==="tT"){const mode=this.tBandMode();
+      if(mode!=="none"){const show=mode==="all"?["cruise","cut","bulk"]:[mode];const cl=v=>Math.min(Math.max(v,vmin),vmax);
+        show.forEach(b=>{const B=this.tBands[b];const lo=cl(B.lo),hi=cl(B.hi);if(hi<=lo)return;const yH=Y(hi),yL=Y(lo);
+          g+=`<rect x="${pl}" y="${yH}" width="${W-pl-pr}" height="${yL-yH}" fill="${B.c}" opacity="0.15"/>`;});
+        // ラベルは帯の上端の内側・左端（右端は最新の点と数値が重なるため）。上限ラベルは線の上・左端
+        show.forEach(b=>{const B=this.tBands[b];if(B.hi<vmin||B.lo>vmax)return;
+          g+=`<text x="${pl+4}" y="${Y(Math.min(B.hi,vmax))+10}" text-anchor="start" font-size="8.5" font-weight="700" fill="${B.c}" paint-order="stroke" stroke="#fff" stroke-width="3">${B.n} ${B.lo.toLocaleString()}〜${B.hi.toLocaleString()}</text>`;});
+        const yc=Y(this.tBandCap);
+        g+=`<line x1="${pl}" y1="${yc}" x2="${W-pr}" y2="${yc}" stroke="#c0392b" stroke-width="1.4" stroke-dasharray="6 4" opacity="0.85"/><text x="${pl+4}" y="${yc-4}" text-anchor="start" font-size="9" font-weight="800" fill="#c0392b" paint-order="stroke" stroke="#fff" stroke-width="3">上限 2,500</text>`;}}
     if(alert){const ya=Y(alert);g+=`<line x1="${pl}" y1="${ya}" x2="${W-pr}" y2="${ya}" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.7"/><text x="${W-pr-2}" y="${ya-4}" text-anchor="end" font-size="9" fill="#c0392b" font-weight="700">${alertLabel}${alert}</text>`;}
     // TG：11/18以降は「水曜朝・空腹」採血に条件変更（それ以前と直接比較不可）→ 境界線
     if(key==="TG"){const bi=pts.findIndex(p=>p.date>="2026-11-18");if(bi>0){const bx=(X(bi-1)+X(bi))/2;g+=`<line x1="${bx}" y1="${pt}" x2="${bx}" y2="${H-pb}" stroke="#2f7d8c" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${bx+3}" y="${pt+10}" font-size="8.5" fill="#2f7d8c" font-weight="700">11/18〜 朝空腹</text>`;}}
@@ -2212,6 +2236,7 @@ const app={
     const f=pts.filter(p=>!p.noise);
     if(f.length>1){const d=(f[f.length-1].v-f[0].v).toFixed(1);note.textContent=`${f[0].v} → ${f[f.length-1].v} ${unit}（${d>=0?"+":""}${d}）${key==="Ht"?"｜ 50%で瀉血・飲水を":""}${key.startsWith("tr_")?"｜ 右肩上がりなら過負荷OK":""}`;}
     else note.textContent="";
+    if(key==="tT"&&this.tBandMode()!=="none")note.textContent+=(note.textContent?"｜ ":"")+"帯：クルーズ450〜600＝Endocrine Society 2018 の mid-normal、減量・競技1,800〜2,200／バルク2,000〜2,400＝憲法v21の目標。赤破線＝上限2,500。緑の淡い帯＝検査会社の基準域";
     if(key==="TG")note.textContent+=(note.textContent?"｜ ":"")+"※ 2026-11-18以降は水曜朝・空腹で採血。それ以前（食後含む）の値とは直接比較できません";
     if(extraNote)note.textContent+=(note.textContent?"｜ ":"")+extraNote;},
   // ---- cond ----
