@@ -418,7 +418,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-01（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-02（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -534,6 +534,15 @@
         <button class="btn ghost" style="margin:4px 0 8px;" onclick="app.copyGas()">📋 コードをコピー</button>
         <pre class="gas" id="gasCode"></pre>
       </details>
+    </div>
+    <div class="sec-t" style="margin-top:18px;">🩸 血液の自動取り込み（クリニックのカルテ → アプリ）</div>
+    <div class="hint">クリニックで採血した結果を、<b>アプリを開くたびに自動で「血液」に取り込みます</b>（10分に1回まで）。新しい日付と、まだ入っていない項目だけを足します。<b>すでに入っている値は書き換えません。</b>連携コードは、クリニックの「TRT 記録ノート」の職員画面（その他 →「連携コードを出す」）で出します。</div>
+    <div class="card">
+      <div class="field"><label>連携コード</label><input class="sync-in" id="labSyncCode" type="password" autocapitalize="off" autocorrect="off" placeholder="TRT 記録ノートでコピーしたコードを貼る"></div>
+      <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="labSyncAuto" checked>アプリを開いたとき自動で取り込む</label>
+      <div style="display:flex;gap:8px;"><button class="btn ghost" onclick="app.saveLabSync()">設定を保存</button><button class="btn primary" onclick="app.labSyncNow()">🩸 今すぐ取り込む</button></div>
+      <div class="sync-st" id="labSyncStatus"></div>
+      <div class="hint" style="margin:8px 0 0;">※ 連携コードはこの端末にだけ保存され、バックアップには含めません。やめるときは <a href="#" onclick="app.clearLabSync();return false;">連携を解除</a>。</div>
     </div>
     <div class="sec-t" style="margin-top:18px;">🤖 AIアドバイス（記録のたびに一言）</div>
     <div class="hint">トレタブでセットを記録するたびに、その種目へのアドバイスを1文ポップアップで表示します。Claude API の従量課金（1回あたり1〜2円程度）。APIキーはこの端末にだけ保存され、バックアップには含めません。各種目の 💬 からも手動で呼べます。</div>
@@ -750,6 +759,7 @@ const MEAL_ADVICE_SYSTEM=`あなたは日本語で答えるスポーツ栄養の
 回答ルール：2文以内、全角100字以内。増やす／減らすものを具体的な食品と量で（例：白米を1食+50g、ゆで卵2個追加）。前置き・絵文字なし。与えられた記録だけから判断する。
 体重が目標ペース（+0.2〜0.3kg/週）より速ければ炭水化物を、遅ければ炭水化物とタンパク質を調整。飲酒日の翌日はアルコール分の kcal を差し引いて実質を評価し、脂質を増やさない。トレーニング日はトレ前後の炭水化物とタンパク質を優先。`; // 推定アルコール(g)：これ未満をノンアル判定（≒100kcal・暫定。DB.alcThreshold で上書き可）
 const SYNC_KEY="anzu_tracker_sync";
+const LABSYNC_KEY="anzu_tracker_labsync"; // クリニックのカルテ → 血液 の自動取り込み。連携コードはこの端末にだけ保存（バックアップには含めない）
 const REST_KEY="anzu_tracker_rest";
 const CIRC_KEY="anzu_tracker_circuit"; // サーキットモード ON/OFF と、今日の各種目の最終セット時刻 // 休憩タイマー（再読み込みしても続くよう終了時刻を保存）
 const REST_COMPOUND=120,REST_ISO=90,REST_MOVE=180; // 多関節2分・単関節90秒・種目間の移動3分（メニューの方針どおり）
@@ -1325,7 +1335,7 @@ document.getElementById("today").textContent=jpDate();
 const app={
   partIdx:0,
   init(){this.partIdx=this.defaultPartIdx();
-    this.renderParts();this.renderEx();this.renderTodayRecord();this.renderLabInputs();this.renderMedBtns();this.renderIBInputs();this.renderMeasureInputs();this.renderNutriInputs();this.renderPunct();this.renderSync();this.autoSync();this.renderAi();this.resumeRest();this.renderCircuit();},
+    this.renderParts();this.renderEx();this.renderTodayRecord();this.renderLabInputs();this.renderMedBtns();this.renderIBInputs();this.renderMeasureInputs();this.renderNutriInputs();this.renderPunct();this.renderSync();this.autoSync();this.takeLabHash();this.renderLabSync();this.autoLabSync();this.renderAi();this.resumeRest();this.renderCircuit();},
   toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600);},
   // ---- training (part-based, one session per date) ----
   // ---- rotation（曜日ではなく「前回から何日空いたか」で回す） ----
@@ -2094,6 +2104,54 @@ const app={
     if(document.getElementById("view-nutri").classList.contains("on"))this.renderNutri();if(document.getElementById("view-graph").classList.contains("on"))this.renderWeekly();if(document.getElementById("view-noalc").classList.contains("on"))this.renderNoAlc();
     if(!err&&r&&r.kcal)this.maybeAutoMealAdvice();return r;},
   autoSync(){const c=this.syncCfg();if(!c.url||!c.key||c.auto===false)return;if(c.last&&Date.now()-c.last<10*60*1000&&!c.lastErr)return;this.syncNow(true);},
+  // ---- 血液の自動取り込み（クリニックのカルテ → アプリ） ----
+  // 連携コード＝「https://anz-trt-….run.app/ext/labs#<合鍵>」。合鍵は Authorization ヘッダーで送る（URL には載せない）。送り先はクリニックの TRT 記録ノートだけに限る
+  labCfg(){try{return JSON.parse(localStorage.getItem(LABSYNC_KEY))||{};}catch(e){return {};}},
+  saveLabCfg(c){localStorage.setItem(LABSYNC_KEY,JSON.stringify(c));},
+  parseLabCode(s){const m=/^(https:\/\/anz-trt-[a-z0-9-]+\.(?:[a-z0-9-]+\.)?run\.app\/ext\/labs)#([A-Za-z0-9_-]{20,100})$/.exec((s||"").trim());return m?{url:m[1],token:m[2]}:null;},
+  // TRT 記録ノートの「トラッカーを開いてつなぐ」から来たとき（#labsync=…）。読み取ったらアドレス欄からすぐ消す
+  takeLabHash(){const m=/[#&]labsync=([^&]+)/.exec(location.hash||"");if(!m)return;let code="";try{code=decodeURIComponent(m[1]);}catch(e){}
+    try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
+    const p=this.parseLabCode(code);if(!p){setTimeout(()=>this.toast("連携コードの形が違います"),300);return;}
+    this.saveLabCfg({url:p.url,token:p.token,auto:true});this._labLinked=true;},
+  renderLabSync(){const c=this.labCfg();const a=document.getElementById("labSyncAuto");if(!a)return;a.checked=c.auto!==false;document.getElementById("labSyncCode").value="";
+    document.getElementById("labSyncCode").placeholder=c.token?"設定済み（入れ直すときだけ貼る）":"TRT 記録ノートでコピーしたコードを貼る";
+    this.labSyncStatus(c.lastMsg||(c.token?"設定済み・まだ取り込んでいません":"未設定"),c.lastErr?"err":(c.last?"ok":""));},
+  labSyncStatus(msg,cls){const el=document.getElementById("labSyncStatus");if(!el)return;el.textContent=msg;el.className="sync-st"+(cls?" "+cls:"");},
+  saveLabSync(){const v=document.getElementById("labSyncCode").value.trim(),auto=document.getElementById("labSyncAuto").checked;const c=this.labCfg();
+    if(v){const p=this.parseLabCode(v);if(!p){this.labSyncStatus("連携コードの形が違います。TRT 記録ノートの「連携コードをコピー」で写したものをそのまま貼ってください","err");this.toast("連携コードを確認してください");return;}
+      Object.assign(c,p);delete c.last;delete c.lastMsg;delete c.lastErr;}
+    else if(!c.token){this.labSyncStatus("連携コードを貼ってください","err");return;}
+    c.auto=auto;this.saveLabCfg(c);this.renderLabSync();this.toast("血液の自動取り込みを保存 ✓");if(v)this.labSyncNow();},
+  clearLabSync(){if(!this.labCfg().token){this.toast("連携は設定されていません");return;}if(!confirm("血液の自動取り込みをやめますか？（取り込み済みの記録は消えません）"))return;localStorage.removeItem(LABSYNC_KEY);this.renderLabSync();this.toast("連携を解除しました");},
+  // 新しい日付と、まだ入っていない項目だけを足す。すでにある値は書き換えない（違いは数だけ知らせる）
+  mergeKarteLabs(labs){const r={total:0,dates:[],items:0,diff:0};const known=new Set(LAB_ALL.map(l=>l.k));
+    labs.forEach(x=>{if(!x||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||!x.vals||typeof x.vals!=="object")return;r.total++;
+      let rec=DB.labs.find(y=>y.date===x.date),isNew=false;
+      Object.keys(x.vals).forEach(k=>{const v=x.vals[k];if(!known.has(k)||typeof v!=="number"||!isFinite(v))return;
+        if(!rec){rec={date:x.date,vals:{},src:"karte"};DB.labs.push(rec);isNew=true;r.dates.push(x.date);}
+        if(rec.vals[k]==null||rec.vals[k]===""){rec.vals[k]=v;if(!isNew)r.items++;}
+        else if(Number(rec.vals[k])!==v)r.diff++;});});
+    if(r.dates.length)DB.labs.sort((a,b)=>a.date<b.date?-1:1);return r;},
+  async labSyncNow(silent){const c=this.labCfg();if(!c.url||!c.token){if(!silent){this.labSyncStatus("連携コードを貼って「設定を保存」してください","err");this.toast("血液の自動取り込みが未設定です");}return;}
+    if(!this.parseLabCode(c.url+"#"+c.token)){this.labSyncStatus("連携コードが壊れています。入れ直してください","err");return;}
+    if(this._labSyncing)return;this._labSyncing=true;this.labSyncStatus("取り込み中…");
+    let msg="",err=false,r=null;
+    try{const res=await fetch(c.url,{headers:{Authorization:"Bearer "+c.token},cache:"no-store"});
+      if(res.status===401)throw new Error("連携コードが無効です（TRT 記録ノートで出し直してください）");
+      let o;try{o=await res.json();}catch(e){throw new Error("HTTP "+res.status);}
+      if(!o||!o.ok||!Array.isArray(o.labs))throw new Error((o&&o.error)||"形式が違います");
+      r=this.mergeKarteLabs(o.labs);if(r.dates.length||r.items)persist();
+      const md=d=>d.slice(5).replace("-","/");const nd=r.dates;
+      msg=`取り込み ✓ ${new Date().toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}　カルテの採血 ${r.total}回分を確認 ／ `+((nd.length||r.items)?`新しい日 ${nd.length}${nd.length?"（"+nd.slice(-4).map(md).join("・")+(nd.length>4?" ほか":"")+"）":""}・足した項目 ${r.items}`:"新しいものはありません")
+        +(r.diff?` ／ カルテと値が違う項目 ${r.diff}（書き換えていません）`:"")+(o.syncedAt?`　カルテ側の最終反映 ${String(o.syncedAt).slice(5,16).replace("-","/")}`:"");}
+    catch(e){err=true;msg="取り込みエラー："+(e&&e.message?e.message:String(e))+(/Failed to fetch|Load failed|NetworkError/.test(String(e&&e.message))?"（通信できません。ネット接続を確認）":"");}
+    this._labSyncing=false;Object.assign(c,{last:Date.now(),lastMsg:msg,lastErr:err});this.saveLabCfg(c);this.labSyncStatus(msg,err?"err":"ok");
+    const got=r&&(r.dates.length||r.items);
+    if(err){if(!silent)this.toast("取り込みに失敗しました");}else if(got)this.toast(`血液を取り込み ✓ 新しい日 ${r.dates.length}・項目 ${r.items}`);else if(!silent)this.toast("血液：新しいものはありません");
+    if(got){try{if(document.getElementById("view-labs").classList.contains("on"))this.renderLabHist();if(document.getElementById("view-graph").classList.contains("on"))this.renderGraph();}catch(e){}}
+    return r;},
+  autoLabSync(){const c=this.labCfg();if(!c.url||!c.token)return;if(this._labLinked){this._labLinked=false;this.labSyncNow();return;}if(c.auto===false)return;if(c.last&&Date.now()-c.last<10*60*1000&&!c.lastErr)return;this.labSyncNow(true);},
   // ---- weekly summary / TDEE ----
   weekKey(d){const dt=new Date(d+"T00:00:00");const day=(dt.getDay()+6)%7;dt.setDate(dt.getDate()-day);return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");},
   addDays(d,n){const dt=new Date(d+"T00:00:00");dt.setDate(dt.getDate()+n);return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");},
