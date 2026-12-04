@@ -418,7 +418,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-04（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-04b（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -668,7 +668,7 @@ const MENU=[
   {part:"脚",label:"脚",theme:"維持",muscles:["脚"],note:"脚（維持）。スミススクワットを主種目にしてMAXを追う（フリーのスクワットは合同練習で）。腰が丸まらない深さで。水曜朝の採血の前日は避ける（CK・肝酵素が上がるため）。合同練習でスクワットをした直後なら軽めでよい。約16セット。",
    recNote:"増量期(12月〜)：フィジークは太ももがサーフパンツで隠れるので脚は維持量。スミススクワット4×6-8を主種目に、軌道が固定される分、腰を守りながら四頭に集中して重量を伸ばす。フリーのスクワットは週1回の合同練習で（体幹・バランスはそこで維持）。ふくらはぎはサーフパンツの下から見えるので、カーフは毎回3セット入れる。",
    rec:[{n:"スミススクワット",s:"4×6-8"},{n:"レッグプレスプレートマシンアウンズ",s:"3×10-12"},{n:"レッグエクステンション",s:"3×15-20"},{n:"レッグカール",s:"3×10-12"},{n:"カーフレイズ（レッグプレス）",s:"3×12-15"}],
-   ex:[{n:"スミススクワット",t:"主種目・ここでMAXを追う。足を少し前に置き、腰が丸まらない深さで。重量はフリーと別に記録 ｜ 6–8回",star:true,main:true},{n:"レッグプレスプレートマシンアウンズ",t:"四頭・プレート式 ｜ 10–12回。ラックが混んでいれば先にこれを重めで",w:80},{n:"レッグエクステンション",t:"トップ静止 ｜ 15–20回"},{n:"レッグカール",t:"腿裏 ｜ 10–12回",w:30},{n:"カーフレイズ（レッグプレス）",t:"ふくらはぎ（サーフパンツの下から見える）。下でしっかり伸ばして1秒止め、上で1秒絞る。膝は伸ばしたまま ｜ 12–15回"},{n:"レッグプレス",t:"プレート式が混んでいれば：同じ 3×10-12",alt:"レッグプレスプレートマシンアウンズ",altOf:"レッグプレスプレートマシンアウンズ"},{n:"スクワット",t:"スミスが埋まっている時・出張先にスミスがない時：同じ 4×6-8（フリー）",alt:"スミススクワット",altOf:"スミススクワット",main:true}],
+   ex:[{n:"スミススクワット",t:"主種目・ここでMAXを追う。足を少し前に置き、腰が丸まらない深さで。重量はフリーと別に記録 ｜ 6–8回",star:true,main:true},{n:"レッグプレスプレートマシンアウンズ",t:"四頭・プレート式 ｜ 10–12回。ラックが混んでいれば先にこれを重めで",w:80},{n:"レッグエクステンション",t:"トップ静止 ｜ 15–20回"},{n:"レッグカール",t:"腿裏 ｜ 10–12回",w:30},{n:"カーフレイズ（レッグプレス）",t:"ふくらはぎ（サーフパンツの下から見える）。下でしっかり伸ばして1秒止め、上で1秒絞る。膝は伸ばしたまま ｜ 12–15回"},{n:"レッグプレス",t:"プレート式が混んでいれば：同じ 3×10-12",alt:"レッグプレスプレートマシンアウンズ",altOf:"レッグプレスプレートマシンアウンズ"},{n:"スクワット",t:"スミスが埋まっている時・出張先にスミスがない時：同じ 4×6-8（フリー）",alt:"スミススクワット",altOf:"スミススクワット",main:true},{n:"ハックスクワット",t:"スミスの代わりに同じ 4×6-8。背中と腰をパッドに付けたまま、足は肩幅でやや前寄り。腰が丸まらない深さまで下ろし、膝は伸ばし切らない ｜ 6–8回",alt:"スミススクワット",altOf:"スミススクワット",main:true}],
    off:[{n:"フェイスプル",t:"→ 背中A・肩＋広背で実施",kind:"other"}]},
   {part:"肩",label:"肩＋広背",theme:"腹も",muscles:["側部","後部","広背"],note:"肩（側部・後部）＋広背（2回目）＋腹。プレスなし。サイドレイズ⇄リバースペックフライを交互に回すと早い。背中Aの翌日は避ける（広背・後部が重なる）。約19セット。",
    recNote:"増量期(12月〜)：バックで肩を「ボコッ」とさせる日。側部は重さを欲張らず12.5kg前後で15回を丁寧に、最後の数回は上半分の部分反復。ラットプルダウン（上から2番目のバー）は広背の幅の2回目。フェイスプルは左肩のケアも兼ねる。腹は増量期に厚みを作っておく。",
@@ -832,6 +832,12 @@ if(DB&&!DB.customEx)DB.customEx={};
 // 毎回：端末で追加した種目のうち、標準メニューに同名が入ったものは除去（記録は名前で紐づくので失われない）
 if(DB&&DB.customEx){const std=new Set(MENU.flatMap(m=>m.ex.concat(m.off||[]).map(e=>e.n.replace("★",""))));let ch=false;
   Object.keys(DB.customEx).forEach(p=>{const a=DB.customEx[p]||[];const f=a.filter(e=>!std.has(String(e.n||"").replace("★","")));if(f.length!==a.length){DB.customEx[p]=f;ch=true;}});
+  if(ch)localStorage.setItem("anzu_tracker_v1",JSON.stringify(DB));}
+// 毎回：端末で追加した種目のうち、標準メニューと同じ種目（表記ゆれ）は標準の名前に寄せる（記録の名前も寄せて「前回」をつなぐ）
+const EX_ALIAS={"ダンベルサイドレイズ":"ダンベル・サイドレイズ"};
+if(DB&&DB.customEx&&DB.training){let ch=false;
+  Object.keys(DB.customEx).forEach(p=>{const a=DB.customEx[p]||[];const f=a.filter(e=>!EX_ALIAS[String(e.n||"")]);if(f.length!==a.length){DB.customEx[p]=f;ch=true;}});
+  DB.training.forEach(x=>(x.exercises||[]).forEach(e=>{if(EX_ALIAS[e.name]){e.name=EX_ALIAS[e.name];ch=true;}}));
   if(ch)localStorage.setItem("anzu_tracker_v1",JSON.stringify(DB));}
 if(DB&&!DB.procedures)DB.procedures=[];
 if(DB&&!DB.noAlc)DB.noAlc={};
@@ -1341,7 +1347,12 @@ const app={
   // ---- training (part-based, one session per date) ----
   // ---- rotation（曜日ではなく「前回から何日空いたか」で回す） ----
   daysBetween(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/86400000);},
-  lastDoneMap(){const m={};DB.training.forEach(s=>{(s.exercises||[]).forEach(e=>{if(!e.part||!(e.sets&&e.sets.length))return;if(!m[e.part]||s.date>m[e.part])m[e.part]=s.date;});});return m;},
+  // その日に「やったメニュー」：セット数がいちばん多いメニュー（同数なら先に記録したほう）と、8セット以上やったメニューだけ。
+  // 別のメニューの種目を1〜2種目つまんだだけでは、そのメニューをやったことにしない
+  doneParts(s){const n={},order=[];(s.exercises||[]).forEach(e=>{if(!e.part||!(e.sets&&e.sets.length))return;if(!(e.part in n)){n[e.part]=0;order.push(e.part);}n[e.part]+=e.sets.length;});
+    if(!order.length)return [];const top=order.reduce((a,b)=>n[b]>n[a]?b:a);return order.filter(p=>p===top||n[p]>=8);},
+  mainPart(s){const n={},order=[];(s.exercises||[]).forEach(e=>{if(!e.part||!(e.sets&&e.sets.length))return;if(!(e.part in n)){n[e.part]=0;order.push(e.part);}n[e.part]+=e.sets.length;});return order.length?order.reduce((a,b)=>n[b]>n[a]?b:a):null;},
+  lastDoneMap(){const m={};DB.training.forEach(s=>{this.doneParts(s).forEach(p=>{if(!m[p]||s.date>m[p])m[p]=s.date;});});return m;},
   agoText(date){if(!date)return "未実施";const d=this.daysBetween(date,todayStr());return d<=0?"今日":d===1?"昨日":d+"日前";},
   // 次のおすすめ：トレーナー合同以外で、最後にやってから最も日が空いたメニュー。昨日（と今日）と部位が重なるものは後回し
   recommendIdx(){const last=this.lastDoneMap();const t=todayStr();const y=this.addDays(t,-1);
@@ -1350,7 +1361,7 @@ const app={
     if(!cand.length)return 0;const ok=cand.filter(c=>!c.clash);const pool=ok.length?ok:cand;pool.sort((a,b)=>b.age-a.age);return pool[0].i;},
   // 起動時：今日すでに記録していればそのメニュー、なければおすすめ
   defaultPartIdx(){const s=DB.training.find(x=>x.date===todayStr());if(s&&s.exercises.length){const p=s.exercises[s.exercises.length-1].part;const i=MENU.findIndex(m=>m.part===p);if(i>=0)return i;}return this.recommendIdx();},
-  todayMenu(){const s=DB.training.find(x=>x.date===todayStr());if(s&&s.exercises.length){const p=s.exercises[s.exercises.length-1].part;const m=MENU.find(x=>x.part===p);if(m)return {m,done:true};}return {m:MENU[this.recommendIdx()],done:false};},
+  todayMenu(){const s=DB.training.find(x=>x.date===todayStr());if(s&&s.exercises.length){const p=this.mainPart(s)||s.exercises[s.exercises.length-1].part;const m=MENU.find(x=>x.part===p);if(m)return {m,done:true};}return {m:MENU[this.recommendIdx()],done:false};},
   renderParts(){const el=document.getElementById("partSel");el.innerHTML="";const last=this.lastDoneMap();const ri=this.recommendIdx();
     MENU.forEach((m,i)=>{const b=document.createElement("button");b.className=(i===this.partIdx?"on":"")+(i===ri?" rec":"")+(m.trainer?" tr":"");
       b.innerHTML=`${m.label||m.part}<span class="sub">${i===ri?"★おすすめ・":""}${this.agoText(last[m.part])}</span>`;
