@@ -418,7 +418,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-08c（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-08d（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -2273,13 +2273,13 @@ const app={
   tRangeKey:"anzu_tracker_trange",
   tRanges:[["3m","3か月",92],["6m","6か月",183],["1y","1年",365],["2y","2年",730],["all","全期間",0]],
   tRangeMode(){let m="1y";try{const v=localStorage.getItem(this.tRangeKey);if(this.tRanges.some(r=>r[0]===v))m=v;}catch(e){}return m;},
-  setTRange(m){try{localStorage.setItem(this.tRangeKey,m);}catch(e){}this.draw("tT");},
+  setTRange(m){try{localStorage.setItem(this.tRangeKey,m);}catch(e){}const sel=document.getElementById("graphSel");this.draw((sel&&sel.value)||"tT");},
   renderTRangeSel(show){const el=document.getElementById("tRangeSel");if(!el)return;el.style.display=show?"flex":"none";if(!show)return;const cur=this.tRangeMode();
     el.innerHTML=`<span style="font-size:11px;color:var(--mute);align-self:center;margin-right:2px;">期間</span>`+this.tRanges.map(([k,t])=>`<button class="chip${k===cur?" on":""}" onclick="app.setTRange('${k}')">${t}</button>`).join("");},
   renderTBandSel(show){const el=document.getElementById("tBandSel");if(!el)return;el.style.display=show?"flex":"none";if(!show)return;const cur=this.tBandMode();
     el.innerHTML=[["cruise","クルーズ"],["cut","減量・競技"],["bulk","バルク"],["all","すべて表示"],["none","非表示"]].map(([k,t])=>`<button class="chip${k===cur?" on":""}" onclick="app.setTBand('${k}')">${t}</button>`).join("");},
   draw(key){
-    this.renderTBandSel(key==="tT");this.renderTRangeSel(key==="tT");
+    this.renderTBandSel(key==="tT");this.renderTRangeSel(key!=="alc_hdl"); // 期間は総T以外のグラフにも（2026-12-08 本人）
     if(key==="alc_hdl"){this.drawAlcHdl();return;}
     let pts=[],range=null,alert=null,unit="",title="",alertLabel="閾値",extraNote="";
     if(key.startsWith("nu_")){const g=this.nutriGoal();const f=key.slice(3);
@@ -2313,6 +2313,10 @@ const app={
     const isT=key==="tT";let lanes=null;if(isT){pts.sort((a,b)=>a.date<b.date?-1:1);lanes=this.tMedLanes(pts,W,pl,pr,pt,H-pb);const all=pts.length;pts=pts.filter(p=>p.date>=lanes.from);
       if(!pts.length){svg.setAttribute("viewBox","0 0 620 300");svg.innerHTML=`<text x="310" y="150" text-anchor="middle" fill="#9aa0a8" font-size="15">この期間の採血はありません（期間を広げてください）</text>`;note.textContent="";return;}
       if(pts.length<all)extraNote=(extraNote?extraNote+"｜ ":"")+`表示期間外の採血 ${all-pts.length}回は省略`;}
+    else{const rg=this.tRanges.find(r=>r[0]===this.tRangeMode());if(rg&&rg[2]){const d0=new Date(todayStr()+"T00:00:00");d0.setDate(d0.getDate()-rg[2]);const from=d0.toISOString().slice(0,10);
+      pts.sort((a,b)=>a.date<b.date?-1:1);const all=pts.length;pts=pts.filter(p=>p.date>=from);
+      if(!pts.length){svg.setAttribute("viewBox","0 0 620 300");svg.innerHTML=`<text x="310" y="150" text-anchor="middle" fill="#9aa0a8" font-size="15">この期間の記録はありません（期間を広げてください）</text>`;note.textContent="";return;}
+      if(pts.length<all)extraNote=(extraNote?extraNote+"｜ ":"")+`表示期間外の ${all-pts.length}件は省略`;}}
     svg.setAttribute("viewBox",`0 0 ${W} ${H+(lanes?lanes.h:0)}`);
     const vs=pts.map(p=>p.v);let vmin=Math.min(...vs),vmax=Math.max(...vs);
     if(range){vmin=Math.min(vmin,range[0]);vmax=Math.max(vmax,range[1]);}
