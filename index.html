@@ -420,7 +420,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-12c（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-12d（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -571,6 +571,7 @@
     <div class="hint" style="margin-top:6px;">※ 同じ日付のデータは上書きされます。取り込み後は「血液」「InBody」「推移」タブで確認できます。</div>
 
     <div class="sec-t" style="margin-top:18px;">バックアップ・復元</div>
+    <div class="card"><div class="sync-st" id="bkStatus"></div><div class="hint" style="margin:6px 0;">記録を変えるたびに、控えを自動で保管します（ご自身の Google アカウントの同期スクリプトの中）。アプリを入れ直しても、最初の画面から戻せます。</div><button class="btn ghost" onclick="app.bkUpload(true)">☁️ 今すぐバックアップ</button></div>
     <div class="hint">記録はこの端末のブラウザ内に保存されます。機種変更・ブラウザ更新で消えないよう、時々バックアップを取ってください。</div>
     <div class="card">
       <button class="btn primary" onclick="app.exportData()">📤 バックアップを書き出す（ファイル保存）</button>
@@ -578,6 +579,7 @@
       <button class="btn" style="background:#eee9df;margin-top:6px;" onclick="app.copyData()">📋 バックアップをコピー</button>
       <div style="border-top:1px solid var(--line);margin:14px 0 10px;"></div>
       <div class="hint" style="margin-bottom:6px;">復元：バックアップの中身を下に貼り付けて「復元」。<b style="color:var(--warn);">現在のデータは置き換わります。</b></div>
+      <button class="btn" style="background:#eee9df;margin-bottom:6px;" onclick="app.restoreFromDrive(true)">☁️ Drive のバックアップから復元</button>
       <label class="filebtn" style="margin-bottom:6px;">📂 バックアップのファイルを選んで復元<input type="file" accept=".json,application/json,text/plain" onchange="app.restoreFile(this.files)"></label>
       <textarea id="restoreText" rows="4" placeholder="バックアップJSONを貼り付け…"></textarea>
       <button class="btn" style="background:#eee9df;margin-top:8px;" onclick="app.restoreData()">♻ この内容で復元</button>
@@ -764,6 +766,7 @@ const MEAL_ADVICE_SYSTEM=`あなたは日本語で答えるスポーツ栄養の
 回答ルール：2文以内、全角100字以内。増やす／減らすものを具体的な食品と量で（例：白米を1食+50g、ゆで卵2個追加）。前置き・絵文字なし。与えられた記録だけから判断する。
 体重が目標ペース（+0.2〜0.3kg/週）より速ければ炭水化物を、遅ければ炭水化物とタンパク質を調整。飲酒日の翌日はアルコール分の kcal を差し引いて実質を評価し、脂質を増やさない。トレーニング日はトレ前後の炭水化物とタンパク質を優先。`; // 推定アルコール(g)：これ未満をノンアル判定（≒100kcal・暫定。DB.alcThreshold で上書き可）
 const SYNC_KEY="anzu_tracker_sync";
+const BK_KEY="anzu_tracker_bk"; // 自動バックアップの状態（最後に控えを送った時刻・未送信の印）。バックアップには含めない
 const LABSYNC_KEY="anzu_tracker_labsync"; // クリニックのカルテ → 血液 の自動取り込み。連携コードはこの端末にだけ保存（バックアップには含めない）
 const REST_KEY="anzu_tracker_rest";
 const CIRC_KEY="anzu_tracker_circuit"; // サーキットモード ON/OFF と、今日の各種目の最終セット時刻 // 休憩タイマー（再読み込みしても続くよう終了時刻を保存）
@@ -782,18 +785,36 @@ const AI_SYSTEM=`あなたは日本語で答える経験豊富なパーソナル
 回答ルール：1文だけ、全角60字以内。具体的な数字や動作に落とす。前置き・挨拶・絵文字・箇条書きなし。与えられた記録だけから判断し、無い情報は推測で断定しない。
 RIR0 が続く、前回より大きく落ちている、痛みのメモがある等の危険信号があれば、切り口の希望より優先して指摘する。`; // 自動同期の設定（URL・合言葉・最終同期）。DB とは別に保存し、バックアップには含めない
 // Google Apps Script に貼るコード（Drive「ヘルスケア同期」の HealthAutoExport-*.json を読み、必要な項目だけ返す）
-const GAS_CODE=String.raw`// あんずトラッカー 自動同期（Google Apps Script）
+const GAS_CODE=String.raw`// あんずトラッカー 自動同期（Google Apps Script）版 2026-12-12
 // Drive の「ヘルスケア同期」フォルダにある HealthAutoExport-YYYY-MM-DD.json を読み、
-// 栄養・歩数（日合計）・体重だけを返します。
-// 合言葉：下の KEY_DEFAULT を書き換える（スクリプト プロパティ KEY を設定した場合はそちらが優先）
+// 栄養・歩数（日合計）・体重だけを返します。あわせて、受け箱（tracker-inbox-*.json／tracker-restore-*.json）の読み出しと、
+// アプリの記録の控え（バックアップ）の保管をします。控えはこのスクリプトのプロパティに圧縮して置きます（Drive への書き込みはしません）。
+// 合言葉：下の KEY_DEFAULT を書き換える（スクリプト プロパティ KEY があればそちらが優先）
 const FOLDER_NAME = "ヘルスケア同期";
 const KEY_DEFAULT = "ここを合言葉に書き換える";
+const PLACEHOLDER = "ここを合言葉に書き換える";
+// 合言葉の決め直し：この日時までに最初に届いた合言葉（6文字以上）を新しい合言葉として覚える。1回きり。空なら無効
+const PAIR_UNTIL = "";
+const VER = "2026-12-12";
 const KEEP = ["dietary_energy","protein","total_fat","carbohydrates","fiber","sodium","step_count","weight_body_mass"];
+
+function auth_(p) {
+  const props = PropertiesService.getScriptProperties();
+  const k = String((p && p.key) || "");
+  if (PAIR_UNTIL && !props.getProperty("KEY_SET") && Date.now() < Date.parse(PAIR_UNTIL) && k.length >= 6) {
+    props.setProperty("KEY", k); props.setProperty("KEY_SET", new Date().toISOString());
+  }
+  const key = props.getProperty("KEY") || KEY_DEFAULT;
+  return !!key && key !== PLACEHOLDER && k === key;
+}
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  const key = PropertiesService.getScriptProperties().getProperty("KEY") || KEY_DEFAULT;
-  if (!key || key === "ここを合言葉に書き換える" || p.key !== key) return out_({error: "unauthorized"});
+  if (p.op === "ver") return out_({ver: VER});
+  if (!auth_(p)) return out_({error: "unauthorized"});
+  if (p.op === "inbox") return out_(inbox_(""));
+  if (p.op === "file") return out_(inbox_(String(p.name || "")));
+  if (p.op === "backup") return out_(backupGet_());
   const it = DriveApp.getFoldersByName(FOLDER_NAME);
   if (!it.hasNext()) return out_({error: "folder not found: " + FOLDER_NAME});
   const files = it.next().getFiles(); const texts = [];
@@ -803,6 +824,50 @@ function doGet(e) {
     texts.push({date: m[1], text: f.getBlob().getDataAsString("UTF-8")});
   }
   return out_(build_(texts));
+}
+
+// 控えの保管：本文（アプリの記録のJSON）を圧縮してプロパティに分けて置く。今の控えより大幅に小さいものは force=1 がない限り受け付けない
+function doPost(e) {
+  const p = (e && e.parameter) || {};
+  if (!auth_(p)) return out_({error: "unauthorized"});
+  const body = (e && e.postData && e.postData.contents) || "";
+  if (body.length < 50) return out_({error: "empty"});
+  const props = PropertiesService.getScriptProperties();
+  const oldLen = Number(props.getProperty("BK_LEN") || 0);
+  if (oldLen && body.length < oldLen * 0.5 && p.force !== "1") return out_({error: "smaller", old: oldLen, now: body.length});
+  const b64 = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(body, "application/json", "b.json")).getBytes());
+  const n = Math.ceil(b64.length / 8000);
+  if (n > 55) return out_({error: "too large"});
+  const old = Number(props.getProperty("BK_N") || 0);
+  const set = {BK_N: String(n), BK_AT: new Date().toISOString(), BK_LEN: String(body.length)};
+  for (let i = 0; i < n; i++) set["BK_" + i] = b64.substr(i * 8000, 8000);
+  props.setProperties(set);
+  for (let i = n; i < old; i++) props.deleteProperty("BK_" + i);
+  return out_({ok: true, at: set.BK_AT, chunks: n});
+}
+
+function backupGet_() {
+  const props = PropertiesService.getScriptProperties();
+  const n = Number(props.getProperty("BK_N") || 0);
+  if (!n) return {backup: null};
+  let b64 = ""; for (let i = 0; i < n; i++) b64 += props.getProperty("BK_" + i) || "";
+  const text = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b64), "application/x-gzip", "b.json.gz")).getDataAsString("UTF-8");
+  return {backup: text, at: props.getProperty("BK_AT")};
+}
+
+// 受け箱：同じフォルダの tracker-inbox-*.json（追加の記録）と tracker-restore-*.json（復元用）。
+// name が空なら名前の一覧だけ、name を指定するとその1件の中身を返す（読み取りだけ）
+function inbox_(name) {
+  const it = DriveApp.getFoldersByName(FOLDER_NAME); const res = [];
+  if (!it.hasNext()) return {inbox: res};
+  const files = it.next().getFiles();
+  while (files.hasNext()) {
+    const f = files.next(); const n = f.getName();
+    if (!/^tracker-(inbox|restore)-[A-Za-z0-9_-]+\.json$/.test(n)) continue;
+    if (!name) res.push({name: n});
+    else if (n === name) res.push({name: n, text: f.getBlob().getDataAsString("UTF-8")});
+  }
+  return {inbox: res};
 }
 
 function build_(texts) {
@@ -829,7 +894,7 @@ function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }`; // これより前の日は初回取込時に「記録漏れ」扱い（過去のカロミル記録は網羅性が低いため）
 function load(){try{return JSON.parse(localStorage.getItem(KEY));}catch(e){return null;}}
-function persist(){localStorage.setItem(KEY,JSON.stringify(DB));}
+function persist(){localStorage.setItem(KEY,JSON.stringify(DB));try{app.bkTouch();}catch(e){}}
 let DB=load();
 if(DB&&!DB.ongoing)DB.ongoing=[];
 if(DB&&!DB.customEx)DB.customEx={};
@@ -1340,12 +1405,17 @@ document.getElementById("today").textContent=jpDate();
 const app={
   partIdx:0,
   // 記録が空（入れ直し直後など）のとき、最初の画面に復元ボタンを出す（2026-12-12）
-  renderRestoreBanner(){const el=document.getElementById("restoreBanner");if(!el)return;const empty=!(DB.nutrition&&DB.nutrition.length)&&(DB.training||[]).length<10;
-    if(!empty){el.style.display="none";return;}el.style.display="block";
+  renderRestoreBanner(){const el=document.getElementById("restoreBanner");if(!el)return;
+    if(!this.isEmptyDB()){el.style.display="none";return;}el.style.display="block";
     if(navigator.standalone===false){el.innerHTML='<b style="color:var(--orange-d)">ここは Safari の画面です。</b><div class="hint" style="margin-top:4px;">記録の復元は、ホーム画面のアイコンから開いたアプリで行ってください（Safari に入れると消えることがあります）。</div>';return;}
-    el.innerHTML='<b style="color:var(--orange-d)">記録が空です。バックアップから戻せます。</b><label class="filebtn" style="margin-top:8px;">📂 復元ファイルを選ぶ<input type="file" accept=".json,application/json,text/plain" onchange="app.restoreFile(this.files)"></label>';},
+    const c=this.syncCfg();const fileBtn='<label class="filebtn" style="margin-top:8px;background:#eee9df;">📂 ファイルから復元する場合はこちら<input type="file" accept=".json,application/json,text/plain" onchange="app.restoreFile(this.files)"></label>';
+    if(c.url&&c.key)el.innerHTML='<b style="color:var(--orange-d)">記録が空です。Drive のバックアップから戻せます。</b><button class="btn primary" style="margin-top:8px;width:100%;" onclick="app.restoreFromDrive(false)">☁️ Drive から復元する</button><div id="rbStatus"></div>'+fileBtn;
+    else el.innerHTML='<b style="color:var(--orange-d)">記録が空です。下の2つを入れると、Drive のバックアップから戻します。</b>'
+      +'<div class="field" style="margin-top:8px;"><label>同期の URL（…/exec）</label><input class="sync-in" id="rbUrl" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://script.google.com/macros/s/…/exec"></div>'
+      +'<div class="field"><label>合言葉（6文字以上）</label><input class="sync-in" id="rbKey" type="text" autocapitalize="off" autocorrect="off"></div>'
+      +'<button class="btn primary" style="width:100%;" onclick="app.bannerSetup()">☁️ 設定して復元する</button><div id="rbStatus"></div>'+fileBtn;},
   init(){this.partIdx=this.defaultPartIdx();this.renderRestoreBanner();
-    this.renderParts();this.renderEx();this.renderTodayRecord();this.renderLabInputs();this.renderMedBtns();this.renderIBInputs();this.renderMeasureInputs();this.renderNutriInputs();this.renderPunct();this.renderSync();this.autoSync();this.takeLabHash();this.renderLabSync();this.autoLabSync();this.renderAi();this.resumeRest();this.renderCircuit();},
+    this.renderParts();this.renderEx();this.renderTodayRecord();this.renderLabInputs();this.renderMedBtns();this.renderIBInputs();this.renderMeasureInputs();this.renderNutriInputs();this.renderPunct();this.renderSync();this.autoSync();this.takeLabHash();this.renderLabSync();this.autoLabSync();this.renderAi();this.resumeRest();this.renderCircuit();this.renderBk();if(this.bkCfg().dirty){clearTimeout(this._bkT);this._bkT=setTimeout(()=>this.bkUpload(),4000);}},
   toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600);},
   // ---- training (part-based, one session per date) ----
   // ---- rotation（曜日ではなく「前回から何日空いたか」で回す） ----
@@ -2118,7 +2188,50 @@ const app={
     this._syncing=false;Object.assign(c,{last:Date.now(),lastMsg:msg,lastErr:err});this.saveSyncCfg(c);this.syncStatus(msg,err?"err":"ok");
     if(!silent||err)this.toast(err?"同期に失敗しました":"自動同期 ✓");else if(r&&r.days)this.toast(`自動同期 ✓ ${r.days}日分を更新`);
     if(document.getElementById("view-nutri").classList.contains("on"))this.renderNutri();if(document.getElementById("view-graph").classList.contains("on"))this.renderWeekly();if(document.getElementById("view-noalc").classList.contains("on"))this.renderNoAlc();
+    if(!err)this.pullInbox();
     if(!err&&r&&r.kcal)this.maybeAutoMealAdvice();return r;},
+  // ---- Drive の受け箱（Claude が Drive に置いた記録を自動で取り込む）と、Drive からの復元（2026-12-12）----
+  async gasGet(c,q){const res=await fetch(c.url+"?key="+encodeURIComponent(c.key)+q+"&_="+Date.now(),{redirect:"follow",cache:"no-store"});
+    let o;try{o=JSON.parse(await res.text());}catch(e){throw new Error("返ってきた内容が読めません");}
+    if(o.error)throw new Error(o.error==="unauthorized"?"合言葉が一致しません":o.error);return o;},
+  async inboxGet(c,name){const o=await this.gasGet(c,name?"&op=file&name="+encodeURIComponent(name):"&op=inbox");return Array.isArray(o.inbox)?o.inbox:null;},
+  isEmptyDB(){return !(DB.nutrition&&DB.nutrition.length)&&(DB.training||[]).length<10;},
+  async pullInbox(){const c=this.syncCfg();if(!c.url||!c.key||this.isEmptyDB())return;let list;try{list=await this.inboxGet(c,"");}catch(e){return;}if(!list)return;
+    const done=DB._inboxDone||(DB._inboxDone=[]);const todo=list.map(f=>f.name).filter(n=>/^tracker-inbox-/.test(n)&&!done.includes(n)).sort();if(!todo.length)return;
+    let n=0;for(const name of todo){try{const r=await this.inboxGet(c,name);const t=r&&r[0]&&r[0].text;if(!t)continue;JSON.parse(t);document.getElementById("importText").value=t;this.doImport();n++;done.push(name);}catch(e){}}
+    persist();if(n)this.toast(`Claude からの記録 ${n}件を取り込みました ✓`);},
+  async restoreFromDrive(ask){const c=this.syncCfg();const st=m=>{["rbStatus","backupResult"].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML='<div class="hint">'+m+'</div>';});};
+    if(!c.url||!c.key){st("先に同期の URL と合言葉を設定してください");return;}
+    try{st("控えを確認中…");let obj=null,name="";
+      const b=await this.gasGet(c,"&op=backup");if(b.backup){obj=JSON.parse(b.backup);name="自動バックアップ（"+new Date(b.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"）";}
+      if(!obj){const list=await this.inboxGet(c,"");if(!list){st("同期スクリプトが古い版です（受け箱に未対応）");return;}
+        name=list.map(f=>f.name).filter(n=>/^tracker-restore-/.test(n)).sort().pop();if(!name){st("復元できる控えがありません");return;}
+        const r=await this.inboxGet(c,name);obj=JSON.parse(r[0].text);}
+      if(!obj||typeof obj!=="object"||!("training" in obj))throw new Error("形式が違います");
+      if(ask&&!confirm("現在のデータを、「"+name+"」の内容で置き換えます。よろしいですか？")){st("");return;}
+      DB=Object.assign({training:[],labs:[],meds:[],inbody:[],ongoing:[],customEx:{},procedures:[],noAlc:{},cond:{},punct:{},nutrition:[],weekExcl:{}},obj);persist();
+      st("復元しました ✓");this.toast("復元しました ✓");this.init();}
+    catch(e){st("復元できません："+(e&&e.message?e.message:e));}},
+  // ---- 自動バックアップ（記録が変わるたび、同期スクリプトへ控えを送る。2026-12-12 記録消失の再発防止）----
+  bkCfg(){try{return JSON.parse(localStorage.getItem(BK_KEY))||{};}catch(e){return {};}},
+  bkSave(c){localStorage.setItem(BK_KEY,JSON.stringify(c));this.renderBk();},
+  bkTouch(){if(this.isEmptyDB())return;const b=this.bkCfg();if(!b.dirty){b.dirty=true;localStorage.setItem(BK_KEY,JSON.stringify(b));}clearTimeout(this._bkT);this._bkT=setTimeout(()=>this.bkUpload(),20000);},
+  async bkUpload(force){const c=this.syncCfg();if(!c.url||!c.key||this.isEmptyDB()||this._bkBusy)return;this._bkBusy=true;const b=this.bkCfg();
+    try{const res=await fetch(c.url+"?key="+encodeURIComponent(c.key)+(force?"&force=1":""),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(DB),redirect:"follow"});
+      let o;try{o=JSON.parse(await res.text());}catch(e){throw new Error("返ってきた内容が読めません（同期スクリプトが古い版かもしれません）");}
+      if(o.error==="smaller"){b.msg="⚠ 控えを見送りました：今の記録が、保管中の控えより大幅に少ないためです。今の記録が正しければ「今すぐバックアップ」を押してください";b.err=true;}
+      else if(o.error)throw new Error(o.error==="unauthorized"?"合言葉が一致しません":o.error);
+      else{b.dirty=false;b.at=Date.now();b.err=false;b.msg="";}}
+    catch(e){b.err=true;b.msg="バックアップできません："+(e&&e.message?e.message:e);}
+    this._bkBusy=false;this.bkSave(b);},
+  renderBk(){const el=document.getElementById("bkStatus");if(!el)return;const c=this.syncCfg(),b=this.bkCfg();
+    const t=b.at?new Date(b.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+    el.className="sync-st"+(b.err?" err":(b.at?" ok":""));
+    el.textContent=!(c.url&&c.key)?"☁️ 自動バックアップ：未設定（上の「自動同期」の URL と合言葉を入れると始まります）":b.msg?b.msg:(t?"☁️ 自動バックアップ ✓ 最後の控え "+t+(b.dirty?"（このあとの変更は約20秒後に送ります）":""):"☁️ 自動バックアップ：まだ控えがありません");},
+  bannerSetup(){const url=document.getElementById("rbUrl").value.trim().replace(/[?#].*$/,"").replace(/\/+$/,""),key=document.getElementById("rbKey").value.trim();const st=document.getElementById("rbStatus");
+    if(!/^https:\/\/script\.google\.com\/(macros|a\/macros\/[^/\s]+)\/s\/[^/\s]+\/exec$/.test(url)){st.innerHTML='<div class="hint" style="color:var(--warn)">URL の形が違います（…/exec で終わるものを貼ってください）</div>';return;}
+    if(key.length<6){st.innerHTML='<div class="hint" style="color:var(--warn)">合言葉は6文字以上で入れてください</div>';return;}
+    const c=this.syncCfg();Object.assign(c,{url,key,auto:true});this.saveSyncCfg(c);this.renderSync();this.restoreFromDrive(false);},
   autoSync(){const c=this.syncCfg();if(!c.url||!c.key||c.auto===false)return;if(c.last&&Date.now()-c.last<10*60*1000&&!c.lastErr)return;this.syncNow(true);},
   // ---- 血液の自動取り込み（クリニックのカルテ → アプリ） ----
   // 連携コード＝「https://anz-trt-….run.app/ext/labs#<合鍵>」。合鍵は Authorization ヘッダーで送る（URL には載せない）。送り先はクリニックの TRT 記録ノートだけに限る
