@@ -420,7 +420,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-12b（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-12c（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -433,6 +433,7 @@
     <button data-tab="hist">履歴</button>
     <button data-tab="noalc">🍵 ノンアル</button>
   </div>
+  <div id="restoreBanner" style="display:none;margin:12px 12px 0;padding:14px;border:2px solid var(--orange);border-radius:14px;background:#fffaf3;"></div>
 
   <!-- TRAINING -->
   <div class="view on" id="view-log">
@@ -1338,7 +1339,12 @@ document.getElementById("today").textContent=jpDate();
 // ================= APP =================
 const app={
   partIdx:0,
-  init(){this.partIdx=this.defaultPartIdx();
+  // 記録が空（入れ直し直後など）のとき、最初の画面に復元ボタンを出す（2026-12-12）
+  renderRestoreBanner(){const el=document.getElementById("restoreBanner");if(!el)return;const empty=!(DB.nutrition&&DB.nutrition.length)&&(DB.training||[]).length<10;
+    if(!empty){el.style.display="none";return;}el.style.display="block";
+    if(navigator.standalone===false){el.innerHTML='<b style="color:var(--orange-d)">ここは Safari の画面です。</b><div class="hint" style="margin-top:4px;">記録の復元は、ホーム画面のアイコンから開いたアプリで行ってください（Safari に入れると消えることがあります）。</div>';return;}
+    el.innerHTML='<b style="color:var(--orange-d)">記録が空です。バックアップから戻せます。</b><label class="filebtn" style="margin-top:8px;">📂 復元ファイルを選ぶ<input type="file" accept=".json,application/json,text/plain" onchange="app.restoreFile(this.files)"></label>';},
+  init(){this.partIdx=this.defaultPartIdx();this.renderRestoreBanner();
     this.renderParts();this.renderEx();this.renderTodayRecord();this.renderLabInputs();this.renderMedBtns();this.renderIBInputs();this.renderMeasureInputs();this.renderNutriInputs();this.renderPunct();this.renderSync();this.autoSync();this.takeLabHash();this.renderLabSync();this.autoLabSync();this.renderAi();this.resumeRest();this.renderCircuit();},
   toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600);},
   // ---- training (part-based, one session per date) ----
