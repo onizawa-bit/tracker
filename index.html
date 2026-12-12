@@ -420,7 +420,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-12（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-12b（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -577,6 +577,7 @@
       <button class="btn" style="background:#eee9df;margin-top:6px;" onclick="app.copyData()">📋 バックアップをコピー</button>
       <div style="border-top:1px solid var(--line);margin:14px 0 10px;"></div>
       <div class="hint" style="margin-bottom:6px;">復元：バックアップの中身を下に貼り付けて「復元」。<b style="color:var(--warn);">現在のデータは置き換わります。</b></div>
+      <label class="filebtn" style="margin-bottom:6px;">📂 バックアップのファイルを選んで復元<input type="file" accept=".json,application/json,text/plain" onchange="app.restoreFile(this.files)"></label>
       <textarea id="restoreText" rows="4" placeholder="バックアップJSONを貼り付け…"></textarea>
       <button class="btn" style="background:#eee9df;margin-top:8px;" onclick="app.restoreData()">♻ この内容で復元</button>
       <div id="backupResult" style="margin-top:10px;"></div>
@@ -1729,6 +1730,7 @@ const app={
     try{await navigator.clipboard.writeText(json);this.toast("コピーしました ✓（メモ等に貼って保管）");}
     catch(e){document.getElementById("restoreText").value=json;this.toast("下の欄に出力しました。長押しでコピーを");}
   },
+  restoreFile(files){const f=files&&files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{document.getElementById("restoreText").value=String(rd.result||"");this.restoreData();};rd.readAsText(f);}, // 2026-12-12 長いJSONを貼れないため
   restoreData(){
     const raw=document.getElementById("restoreText").value.trim();
     const box=document.getElementById("backupResult");
