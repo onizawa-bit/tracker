@@ -1412,7 +1412,7 @@ const app={
     if(c.url&&c.key)el.innerHTML='<b style="color:var(--orange-d)">記録が空です。Drive のバックアップから戻せます。</b><button class="btn primary" style="margin-top:8px;width:100%;" onclick="app.restoreFromDrive(false)">☁️ Drive から復元する</button><div id="rbStatus"></div>'+fileBtn;
     else el.innerHTML='<b style="color:var(--orange-d)">記録が空です。下の2つを入れると、Drive のバックアップから戻します。</b>'
       +'<div class="field" style="margin-top:8px;"><label>同期の URL（…/exec）</label><input class="sync-in" id="rbUrl" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://script.google.com/macros/s/…/exec"></div>'
-      +'<div class="field"><label>合言葉</label><input class="sync-in" id="rbKey" type="password" autocapitalize="off"></div>'
+      +'<div class="field"><label>合言葉（6文字以上）</label><input class="sync-in" id="rbKey" type="text" autocapitalize="off" autocorrect="off"></div>'
       +'<button class="btn primary" style="width:100%;" onclick="app.bannerSetup()">☁️ 設定して復元する</button><div id="rbStatus"></div>'+fileBtn;},
   init(){this.partIdx=this.defaultPartIdx();this.renderRestoreBanner();
     this.renderParts();this.renderEx();this.renderTodayRecord();this.renderLabInputs();this.renderMedBtns();this.renderIBInputs();this.renderMeasureInputs();this.renderNutriInputs();this.renderPunct();this.renderSync();this.autoSync();this.takeLabHash();this.renderLabSync();this.autoLabSync();this.renderAi();this.resumeRest();this.renderCircuit();this.renderBk();if(this.bkCfg().dirty){clearTimeout(this._bkT);this._bkT=setTimeout(()=>this.bkUpload(),4000);}},
@@ -2230,7 +2230,7 @@ const app={
     el.textContent=!(c.url&&c.key)?"☁️ 自動バックアップ：未設定（上の「自動同期」の URL と合言葉を入れると始まります）":b.msg?b.msg:(t?"☁️ 自動バックアップ ✓ 最後の控え "+t+(b.dirty?"（このあとの変更は約20秒後に送ります）":""):"☁️ 自動バックアップ：まだ控えがありません");},
   bannerSetup(){const url=document.getElementById("rbUrl").value.trim().replace(/[?#].*$/,"").replace(/\/+$/,""),key=document.getElementById("rbKey").value.trim();const st=document.getElementById("rbStatus");
     if(!/^https:\/\/script\.google\.com\/(macros|a\/macros\/[^/\s]+)\/s\/[^/\s]+\/exec$/.test(url)){st.innerHTML='<div class="hint" style="color:var(--warn)">URL の形が違います（…/exec で終わるものを貼ってください）</div>';return;}
-    if(!key){st.innerHTML='<div class="hint" style="color:var(--warn)">合言葉を入れてください</div>';return;}
+    if(key.length<6){st.innerHTML='<div class="hint" style="color:var(--warn)">合言葉は6文字以上で入れてください</div>';return;}
     const c=this.syncCfg();Object.assign(c,{url,key,auto:true});this.saveSyncCfg(c);this.renderSync();this.restoreFromDrive(false);},
   autoSync(){const c=this.syncCfg();if(!c.url||!c.key||c.auto===false)return;if(c.last&&Date.now()-c.last<10*60*1000&&!c.lastErr)return;this.syncNow(true);},
   // ---- 血液の自動取り込み（クリニックのカルテ → アプリ） ----
