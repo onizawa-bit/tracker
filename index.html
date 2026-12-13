@@ -420,7 +420,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-13d（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-13e（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -1393,6 +1393,27 @@ if(DB&&DB.inbody&&!DB._inbodyMachine1213){
   }));
   DB._inbodyMachine1213=true;if(skip.length)DB._inbodyMachine1213Skip=skip; // 一致しなかった日付（変更していない）
   localStorage.setItem("anzu_tracker_v1",JSON.stringify(DB));
+}
+// 一度だけ：InBody の残り項目の補完と誤記の修正（2026-12-13）
+// 同日+同じ機械（または機械未設定）の記録に、欠けている項目だけ補う。既に入っている値は上書きしない
+// 例外は 10/21 フナキの体水分量だけ：42.9（エニタイムの値との取り違え）のときに限り 42.5 へ直す
+if(DB&&DB.inbody&&!DB._inbodyFill1213){
+  const find=(d,mk)=>DB.inbody.find(x=>x.date===d&&!x.amWt&&(x.machine===mk||!x.machine||x.machine==="unknown"));
+  const g=find("2026-10-21","funaki");
+  if(g&&g.vals&&(g.vals.tbw==null||g.vals.tbw===""||Number(g.vals.tbw)===42.9))g.vals.tbw=42.5;
+  [["2026-09-28","funaki",{mm:53.9,tbw:41.8}],
+   ["2026-10-05","funaki",{mm:54.3,tbw:42.2}],
+   ["2026-10-14","funaki",{mm:53.6,tbw:41.6}],
+   ["2026-10-21","funaki",{mm:54.6}],
+   ["2026-10-28","funaki",{mm:52.2}],
+   ["2026-11-04","funaki",{smm:32.2,mm:53.9,tbw:41.9}],
+   ["2026-11-11","funaki",{mm:53.4}],
+   ["2026-10-20","anytime",{tbw:42.9}],
+   ["2026-10-27","anytime",{tbw:42.9}],
+   ["2026-11-05","anytime",{tbw:41.8}]
+  ].forEach(([d,mk,v])=>{const ex=find(d,mk);if(!ex)return;ex.vals=ex.vals||{};
+    Object.keys(v).forEach(k=>{if(ex.vals[k]==null||ex.vals[k]==="")ex.vals[k]=v[k];});});
+  DB._inbodyFill1213=true;localStorage.setItem("anzu_tracker_v1",JSON.stringify(DB));
 }
 if(!DB){
   DB={training:[],labs:[],meds:[],inbody:[],ongoing:[],customEx:{},procedures:[],noAlc:{},cond:{},punct:{},nutrition:[],weekExcl:{"2026-11-09":true},seeded:true};
