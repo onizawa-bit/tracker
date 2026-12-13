@@ -420,7 +420,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-13b（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-13c（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -1354,6 +1354,31 @@ if(DB&&DB.meds&&DB.labs&&DB.inbody&&!DB._data1104Added){
   });
   DB.inbody.sort((a,b)=>a.date<b.date?-1:1);
   DB._data1104Added=true;localStorage.setItem("anzu_tracker_v1",JSON.stringify(DB));
+}
+// 一度だけ：InBody の機種確定（InBody380N=エニタイム／InBody470=フナキ）と抜けていた測定の補完（2026-12-13）
+// 冪等：同日+同じ機械（または機械未設定）の記録があれば欠けている項目だけ補う。既に入っている値は上書きしない
+if(DB&&DB.inbody&&!DB._inbody1213Added){
+  const fill=(dst,src)=>{Object.keys(src).forEach(k=>{if(dst[k]==null||dst[k]==="")dst[k]=src[k];});};
+  [["2026-10-16","anytime",{mm:54.1,tbw:42.1}],
+   ["2026-10-20","anytime",{mm:55.2}],
+   ["2026-10-27","anytime",{mm:55.2}],
+   ["2026-11-01","anytime",{mm:55.9}],
+   ["2026-11-03","anytime",{mm:54.8}]
+  ].forEach(([d,mk,v])=>{ // 既存の記録に項目を足すだけ（無ければ何もしない）
+    const ex=DB.inbody.find(x=>x.date===d&&!x.amWt&&(x.machine===mk||!x.machine||x.machine==="unknown"));
+    if(ex){ex.vals=ex.vals||{};fill(ex.vals,v);if(!ex.machine||ex.machine==="unknown")ex.machine=mk;}
+  });
+  [["2026-11-04","funaki",{wt:60.9,fat:4.0,pbf:6.6}],
+   ["2026-11-05","anytime",{wt:61.4,smm:32.1,mm:53.8,fat:4.5,pbf:7.4}],
+   ["2026-11-11","funaki",{wt:60.6,smm:31.9,fat:4.2,pbf:6.9,tbw:41.5}],
+   ["2026-12-13","anytime",{wt:62.8,smm:32.9,mm:54.6,fat:5.0,pbf:7.9,tbw:42.4}]
+  ].forEach(([d,mk,v])=>{
+    const ex=DB.inbody.find(x=>x.date===d&&!x.amWt&&(x.machine===mk||!x.machine||x.machine==="unknown"));
+    if(ex){ex.vals=ex.vals||{};fill(ex.vals,v);if(!ex.machine||ex.machine==="unknown")ex.machine=mk;}
+    else DB.inbody.push({date:d,vals:v,machine:mk,noise:false});
+  });
+  DB.inbody.sort((a,b)=>a.date<b.date?-1:1);
+  DB._inbody1213Added=true;localStorage.setItem("anzu_tracker_v1",JSON.stringify(DB));
 }
 if(!DB){
   DB={training:[],labs:[],meds:[],inbody:[],ongoing:[],customEx:{},procedures:[],noAlc:{},cond:{},punct:{},nutrition:[],weekExcl:{"2026-11-09":true},seeded:true};
