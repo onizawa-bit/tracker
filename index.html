@@ -420,7 +420,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-12e（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-13（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -1427,11 +1427,14 @@ const app={
   mainPart(s){const n={},order=[];(s.exercises||[]).forEach(e=>{if(!e.part||!(e.sets&&e.sets.length))return;if(!(e.part in n)){n[e.part]=0;order.push(e.part);}n[e.part]+=e.sets.length;});return order.length?order.reduce((a,b)=>n[b]>n[a]?b:a):null;},
   lastDoneMap(){const m={};DB.training.forEach(s=>{this.doneParts(s).forEach(p=>{if(!m[p]||s.date>m[p])m[p]=s.date;});});return m;},
   agoText(date){if(!date)return "未実施";const d=this.daysBetween(date,todayStr());return d<=0?"今日":d===1?"昨日":d+"日前";},
-  // 次のおすすめ：トレーナー合同以外で、最後にやってから最も日が空いたメニュー。昨日（と今日）と部位が重なるものは後回し
-  recommendIdx(){const last=this.lastDoneMap();const t=todayStr();const y=this.addDays(t,-1);
-    const recentMus=new Set();MENU.forEach(m=>{if(last[m.part]===t||last[m.part]===y)(m.muscles||[]).forEach(x=>recentMus.add(x));});
-    const cand=MENU.map((m,i)=>({m,i,age:last[m.part]?this.daysBetween(last[m.part],t):9999,clash:(m.muscles||[]).some(x=>recentMus.has(x))})).filter(c=>!c.m.trainer&&last[c.m.part]!==t);
-    if(!cand.length)return 0;const ok=cand.filter(c=>!c.clash);const pool=ok.length?ok:cand;pool.sort((a,b)=>b.age-a.age);return pool[0].i;},
+  // 次のおすすめ：トレーナー合同以外で、最後にやってから最も日が空いたメニュー。昨日（と今日）使った筋肉と重なるものは後回し。
+  // 4日以内にやったメニューはすすめない（2026-12-13 本人「3日前にやったばかりの脚をすすめるな」）。重ならないものが全部4日以内なら、重なりが少ない順→日が空いた順
+  recommendIdx(){const last=this.lastDoneMap();const t=todayStr();const y=this.addDays(t,-1);const MINREST=4;
+    const recentParts=new Set();DB.training.forEach(s=>{if(s.date===t||s.date===y)(s.exercises||[]).forEach(e=>{if(e.part&&e.sets&&e.sets.length)recentParts.add(e.part);});});
+    const recentMus=new Set();MENU.forEach(m=>{if(recentParts.has(m.part)||last[m.part]===t||last[m.part]===y)(m.muscles||[]).forEach(x=>recentMus.add(x));});
+    const cand=MENU.map((m,i)=>({m,i,age:last[m.part]?this.daysBetween(last[m.part],t):9999,clash:(m.muscles||[]).filter(x=>recentMus.has(x)).length})).filter(c=>!c.m.trainer&&last[c.m.part]!==t);
+    if(!cand.length)return 0;const rested=cand.filter(c=>c.age>=MINREST);const pool=rested.length?rested:cand;
+    pool.sort((a,b)=>(a.clash-b.clash)||(b.age-a.age));return pool[0].i;},
   // 起動時：今日すでに記録していればそのメニュー、なければおすすめ
   defaultPartIdx(){const s=DB.training.find(x=>x.date===todayStr());if(s&&s.exercises.length){const p=s.exercises[s.exercises.length-1].part;const i=MENU.findIndex(m=>m.part===p);if(i>=0)return i;}return this.recommendIdx();},
   todayMenu(){const s=DB.training.find(x=>x.date===todayStr());if(s&&s.exercises.length){const p=this.mainPart(s)||s.exercises[s.exercises.length-1].part;const m=MENU.find(x=>x.part===p);if(m)return {m,done:true};}return {m:MENU[this.recommendIdx()],done:false};},
@@ -1440,7 +1443,7 @@ const app={
       b.innerHTML=`${m.label||m.part}<span class="sub">${i===ri?"★おすすめ・":""}${this.agoText(last[m.part])}</span>`;
       b.onclick=()=>{this.partIdx=i;this.renderParts();this.renderEx();};el.appendChild(b);});
     const R=MENU[ri];const rh=document.getElementById("rotHint");
-    if(rh)rh.innerHTML=`次のおすすめ：<b>${R.label}</b>（${this.agoText(last[R.part])}）<br><small>いちばん日が空いたメニューのうち、昨日と部位が重ならないもの。ジムの混み具合や出張先に合わせて別のメニューを選んでもよい。合同練習はトレーナーの予定に合わせて。</small>`;
+    if(rh)rh.innerHTML=`次のおすすめ：<b>${R.label}</b>（${this.agoText(last[R.part])}）<br><small>4日以上空いたメニューのうち、昨日使った筋肉と重なりが少なく、いちばん日が空いたもの。ジムの混み具合や出張先に合わせて別のメニューを選んでもよい。合同練習はトレーナーの予定に合わせて。</small>`;
     document.getElementById("partNote").textContent="▸ "+MENU[this.partIdx].note;},
   todaySession(create){let s=DB.training.find(x=>x.date===todayStr());
     if(!s&&create){s={date:todayStr(),exercises:[]};DB.training.push(s);}return s;},
