@@ -420,7 +420,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-18（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-19（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -732,6 +732,8 @@ const ibMachineOf=x=>(x&&IB_MACHINE_ALL.some(m=>m.k===x.machine))?x.machine:"unk
 const ibMachineName=k=>(IB_MACHINE_ALL.find(m=>m.k===k)||{n:"不明"}).n;
 const MEASURE=[{k:"waist",n:"📏腹囲",u:"cm",ph:"例 75.0"},{k:"chest",n:"胸囲",u:"cm",ph:"例 98.0"},{k:"shoulder",n:"肩周り",u:"cm",ph:"例 112.0"},{k:"armL",n:"上腕(左)",u:"cm",ph:"例 34.0"},{k:"armR",n:"上腕(右)",u:"cm",ph:"例 34.0"},{k:"thigh",n:"太もも",u:"cm",ph:"例 55.0"},{k:"neck",n:"首",u:"cm",ph:"例 38.0"}];
 const GYMS=[{k:"a",n:"アウンズ",cls:"on-a"},{k:"e",n:"エニタイム",cls:"on-e"},{k:"l",n:"ライフフィット",cls:"on-l"},{k:"o",n:"その他",cls:"on-o"}];
+const EX_RESET={"カーフレイズ（ハックマシン）":"2026-12-19","カーフレイズ（レッグプレス）":"2026-12-19"}; // 種目ごとのリセット日：機械が変わった種目は、この日より前の記録を「前回」・目標・↑判定・AIの比較に使わない（記録そのものは履歴に残る）
+const exBase=n=>{const r=EX_RESET[String(n||"").replace("★","")];return r&&r>PR_BASELINE?r:PR_BASELINE;};
 const PR_BASELINE="2026-08-30"; // この日以降の記録だけを↑判定・提案の基準にする（過去はリセット）
 // 施術（クールスカルプティング等）の候補ボタン
 const PROC_OPTS=[
@@ -1509,12 +1511,13 @@ const app={
     if(!s&&create){s={date:todayStr(),exercises:[]};DB.training.push(s);}return s;},
   // best set of an exercise across PREVIOUS dates (by name, ignore part)
   lastTr(exName){let res=null;const dates=[...new Set(DB.training.map(s=>s.date))].sort();
-    for(let i=dates.length-1;i>=0;i--){if(dates[i]===todayStr())continue;
+    const rs=EX_RESET[String(exName||"").replace("★","")]||"";
+    for(let i=dates.length-1;i>=0;i--){if(dates[i]===todayStr())continue;if(dates[i]<rs)break;
       const s=DB.training.find(x=>x.date===dates[i]);const e=s.exercises.find(x=>x.name===exName);
       if(e&&e.sets.some(st=>st.w||st.r)){return {date:dates[i],ex:e};}}return res;},
   best(sets){let b=null;sets.forEach(st=>{const w=parseFloat(st.w)||0,r=parseInt(st.r)||0;if(!b||w>b.w||(w===b.w&&r>b.r))b={w,r};});return b;},
   // PR_BASELINE以降の全記録から最高（↑判定・提案の基準）。過去はリセット扱い。
-  bestSince(exName){let b=null;DB.training.forEach(s=>{if(s.date<PR_BASELINE||s.date===todayStr())return;
+  bestSince(exName){let b=null;const base=exBase(exName);DB.training.forEach(s=>{if(s.date<base||s.date===todayStr())return;
     const e=s.exercises.find(x=>x.name===exName);if(!e)return;
     e.sets.forEach(st=>{const w=parseFloat(st.w)||0,r=parseInt(st.r)||0;if(w&&(!b||w>b.w||(w===b.w&&r>b.r)))b={w,r};});});return b;},
   // merged exercise list for a part = built-in menu + user custom
@@ -2120,7 +2123,7 @@ const app={
     const rec=(M.rec||[]).find(r=>r.n.replace("★","")===ex.n.replace("★",""));
     // 過去の記録：同じジムのものを優先して最大3回、別ジムの直近1回も添える（マシンの重量感がジムで違うため）
     const hist=[],histOther=[];const dates=[...new Set(DB.training.map(x=>x.date))].sort().reverse();
-    for(const dt of dates){if(dt===today)continue;const e=(DB.training.find(x=>x.date===dt)||{exercises:[]}).exercises.find(x=>x.name===ex.n);if(!(e&&e.sets.length))continue;
+    for(const dt of dates){if(dt===today)continue;if(dt<(EX_RESET[ex.n.replace("★","")]||""))break;const e=(DB.training.find(x=>x.date===dt)||{exercises:[]}).exercises.find(x=>x.name===ex.n);if(!(e&&e.sets.length))continue;
       const g=gname(e.sets[e.sets.length-1]);const line=`${dt.slice(5)}${g?"@"+g:""}: ${e.sets.map(st=>`${st.w||"?"}kg×${st.r||"?"}回${st.rir?" RIR"+st.rir:""}${st.memo?"（メモ:"+st.memo+"）":""}`).join(", ")}`;
       if(!todayGym||!g||g===todayGym){if(hist.length<3)hist.push(line);}else if(histOther.length<1)histOther.push(line);
       if(hist.length>=3&&histOther.length>=1)break;}
@@ -2132,7 +2135,7 @@ const app={
       `今日のここまで（${todaySets.length}セット）: ${todaySets.length?todaySets.map((st,i)=>(i+1)+") "+fmt(st)).join("  "):"まだ記録なし"}`,
       `今日すでにやった他の種目: ${others.length?others.join("、"):"なし（この種目が最初）"}`,
       `過去の記録${todayGym?"（同じジム優先）":""}: ${hist.length?hist.join(" ／ "):"なし（初回）"}${histOther.length?"　別ジムの直近: "+histOther.join(" ／ "):""}`,
-      `基準期間（${PR_BASELINE.slice(5).replace("-","/")}以降）の最高: ${bb&&bb.w?bb.w+"kg×"+bb.r+"回":"なし"}`,
+      `基準期間（${exBase(ex.n).slice(5).replace("-","/")}以降）の最高: ${bb&&bb.w?bb.w+"kg×"+bb.r+"回":"なし"}`,
       `直近7日の栄養: ${kc.length?"平均 "+Math.round(kc.reduce((a,b)=>a+b,0)/kc.length)+"kcal（記録"+kc.length+"日）":"記録なし"}${wt?"　朝体重 "+wt.amWt+"kg（"+wt.date.slice(5)+"）":""}`,
       `切り口の希望: ${AI_ANGLES[Math.floor(Math.random()*AI_ANGLES.length)]}（不自然なら無視して最も大事なことを）`];
     if(ex.main)lines.push("位置づけ: 今日の主種目。ストレートセットで2分休み、ここで重量を伸ばす（ダブルプログレッションの判定対象）");
