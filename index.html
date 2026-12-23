@@ -310,6 +310,29 @@
   .na-cell.future{opacity:.4;cursor:default;}
   .sec-t2{font-size:12.5px;font-weight:800;color:var(--navy);margin:12px 2px 8px;}
   .recbox{background:linear-gradient(135deg,#fff6ec,#fdf0e0);border:1px solid #e8cfa8;}
+  .mgbox{padding:12px 12px 8px;}
+  .mgbox .mghd{font-size:12px;font-weight:800;color:var(--navy);letter-spacing:.08em;margin:2px 0 8px;display:flex;align-items:center;gap:8px;}
+  .mgbox .mghd:before,.mgbox .mghd:after{content:"";flex:1;height:1px;background:#d9d2c3;}
+  .mgbox .mgg{border-top:1px solid #eee7d9;padding:8px 0;}
+  .mgbox .mgg:first-of-type{border-top:none;}
+  .mgbox .mgt{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;font-weight:800;color:var(--navy);}
+  .mgbox .mgrank{font-size:11px;color:#8a8270;font-weight:700;}
+  .mgbox .mgnote{font-size:10.5px;color:#8a8270;font-weight:500;}
+  .mgbox .mgbadge{margin-left:auto;font-size:11px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap;background:#e6f2ea;color:#2f6b45;}
+  .mgbox .mgbadge.under{background:#fbe5e1;color:#b3392b;}
+  .mgbox .mgbadge.over{background:#e9e7e1;color:#7b776c;}
+  .mgbox .mgchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;}
+  .mgbox .mgchip{font-size:12px;border:1px solid #d9d2c3;background:#fff;color:var(--navy);border-radius:999px;padding:5px 10px;line-height:1.25;text-align:left;}
+  .mgbox .mgchip.star{border-color:#c9772e;font-weight:800;}
+  .mgbox .mgchip.here{background:#eef3f8;}
+  .mgbox .mgchip small{color:#8a8270;font-weight:700;margin-left:4px;}
+  .mgbox details.mgg>summary{list-style:none;cursor:pointer;}
+  .mgbox details.mgg>summary::-webkit-details-marker{display:none;}
+  .mgbox details.mgg>summary .mgt:before{content:"▸";color:#8a8270;font-size:11px;}
+  .mgbox details.mgg[open]>summary .mgt:before{content:"▾";}
+  .mgbox .mgwarn{font-size:11.5px;color:#b3392b;background:#fdf1ee;border-radius:8px;padding:6px 9px;margin-bottom:6px;}
+  .mgbox .mghint{font-size:10.5px;color:#8a8270;margin-top:4px;}
+  .card.mgflash{box-shadow:0 0 0 3px #e8a35c;}
   .recbox .rechd{font-size:13px;font-weight:800;color:var(--orange-d);margin-bottom:5px;}
   .recbox .recnote{font-size:11.5px;color:#7a5a2e;line-height:1.5;margin-bottom:9px;}
   .recbox .recrow{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-top:1px solid #efdcc0;}
@@ -420,7 +443,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-19（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-23（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -733,6 +756,31 @@ const ibMachineName=k=>(IB_MACHINE_ALL.find(m=>m.k===k)||{n:"不明"}).n;
 const MEASURE=[{k:"waist",n:"📏腹囲",u:"cm",ph:"例 75.0"},{k:"chest",n:"胸囲",u:"cm",ph:"例 98.0"},{k:"shoulder",n:"肩周り",u:"cm",ph:"例 112.0"},{k:"armL",n:"上腕(左)",u:"cm",ph:"例 34.0"},{k:"armR",n:"上腕(右)",u:"cm",ph:"例 34.0"},{k:"thigh",n:"太もも",u:"cm",ph:"例 55.0"},{k:"neck",n:"首",u:"cm",ph:"例 38.0"}];
 const GYMS=[{k:"a",n:"アウンズ",cls:"on-a"},{k:"e",n:"エニタイム",cls:"on-e"},{k:"l",n:"ライフフィット",cls:"on-l"},{k:"o",n:"その他",cls:"on-o"}];
 const EX_RESET={"カーフレイズ（ハックマシン）":"2026-12-19","カーフレイズ（レッグプレス）":"2026-12-19"}; // 種目ごとのリセット日：機械が変わった種目は、この日より前の記録を「前回」・目標・↑判定・AIの比較に使わない（記録そのものは履歴に残る）
+const exNm=x=>String(x||"").replace("★","");
+// 筋群の優先順位（この配列の並び＝トレ画面「筋群別」の表示順。優先順位が変わったらここだけ書き換える）
+// main:true＝最上部に固定（折りたたまない）／min・max＝週の目標セット数／star＝推奨主種目（印を付けるだけ）
+// ex＝その筋群の種目（この順に表示。★は書かない）／kw＝ex に無い種目名（あとから追加した種目など）の自動振り分け
+const MG_PRIORITY=[
+ {k:"lat",rank:"1",label:"広背筋・広がり",min:12,max:14,main:true,star:"ラットプルダウン（ワイド）",kw:/プルダウン|懸垂|チンニング|プルオーバー/,
+  ex:["ラットプルダウン（ワイド）","懸垂","ストレートアームプルダウン","プルオーバー（ケーブル）","ラットプルダウン（リバース）","ラットプルダウン上から2番目のバー","ラットプルダウン（アウンズ）","アイソラテラル・フロントラットプルダウン（新狭山）","チンニング","ダンベルプルオーバー","ケーブルプルナロウ"]},
+ {k:"dmid",rank:"2",label:"三角筋 中部",min:10,max:12,main:true,star:"ケーブル・サイドレイズ（片腕）",kw:/サイドレイズ|ラテラル|アップライト/,
+  ex:["ケーブル・サイドレイズ（片腕）","ケーブルサイドレイズ両肩","シーテッドラテラルレイズ（アウンズ）","マシンラテラルレイズ","ダンベル・サイドレイズ","ダンベルサイドレイズ","アップライトロウ"]},
+ {k:"tri",rank:"3",label:"腕 三頭",min:5,max:6,kw:/プレスダウン|トライセ|三頭|キックバック|スカルクラッシャー/,
+  ex:["ケーブル・プレスダウン","オーバーヘッドトライセップスextケーブル","ニュートラルDBエクステンション"]},
+ {k:"bi",rank:"3",label:"腕 二頭",min:5,max:6,kw:/^(?!.*レッグ).*カール/,
+  ex:["ケーブル・バイセプスカール","ダンベル・カール","インクライン・ダンベルカール","ケーブルバイセプスカール片手","プリチャーカール"]},
+ {k:"chest",rank:"4",label:"胸",min:7,max:8,kw:/^(?!.*(リバース|リア|レッグ|ショルダー)).*(ベンチ|チェスト|フライ|クロスオーバー|ディップ|ディプス|プレス)/,
+  ex:["インクライン・ダンベルプレス","シーテッドチェストマシン","ディップス","ペックフライ（マシン）","シーテッドインクラインマシン（アウンズ）","アイソラテラル・インクラインプレス（新狭山）","アイソラテラル・デクラインプレス（新狭山）","ベンチプレス","ディプス","ダンベルフライ","ダンベルプレス","ケーブルクロスオーバー上部","ケーブルクロスオーバー中部","ケーブルクロスオーバー下部","インクラインベンチマシン(アウンズ)","チェストマシン(アウンズ)","フライマシン(アウンズ)","デクラインベンチマシン(アウンズ)","チェストプレス（マシン）","デクラインベンチマシン(マシン)","シーテッドフライマシン"]},
+ {k:"thick",rank:"—",label:"背中・厚み",min:6,max:8,kw:/ロー|ロウ|デッド/,
+  ex:["Tバーロー","シーテッドロー（ケーブル）","シーテッドロー（ケーブル・片手）","シーテッドローマシン（アウンズ）","シーテッドローマシン（片手・アウンズ）","シーテッドロープレート","アイソラテラル・ロー（新狭山）","アイソラテラル・ローロー（新狭山）","アイソラテラル・D.Y.ロー（新狭山）","ベントオーバーロー","デッドリフト","デッドリフト／ベントオーバーロー／Tバーロー","シーテッドロー（マシン）","ティーバーロー","ワンハンドローイング","ダンベルローイング"]},
+ {k:"drear",rank:"—",label:"三角筋 後部",min:4,max:6,kw:/リアレイズ|リバースペック|フェイスプル|リアデルト/,
+  ex:["リバースペックフライ","フェイスプル","ダンベル・リアレイズ","ダンベルリアレイズ"]},
+ {k:"leg",rank:"—",label:"脚",min:8,max:8,note:"フィジークでは採点外・維持のみ",kw:/レッグ|スクワット|カーフ|ヒップ|ランジ|RDL/,
+  ex:["ハックスクワット","レッグプレスプレートマシンアウンズ","レッグカール","レッグエクステンション","カーフレイズ（ハックマシン）","カーフレイズ（レッグプレス）","スクワット","スミススクワット","レッグプレス","RDL（ルーマニアンデッド）","ヒップスラスト（BootyBuilder）（新狭山）"]},
+ {k:"dfront",rank:"—",label:"三角筋 前部",min:0,max:2,note:"プレスで足りる",kw:/フロントレイズ|ショルダープレス/,
+  ex:["ケーブル・フロントレイズ","ダンベルフロントレイズ","マシンショルダープレス","マシンショルダープレス（アウンズ）"]}
+];
+const MG_OTHER={k:"other",rank:"—",label:"その他（腹など）",noTarget:true,ex:["ケーブルクランチ","キャプテンズチェア・レッグレイズ（新狭山）"]};
 const exBase=n=>{const r=EX_RESET[String(n||"").replace("★","")];return r&&r>PR_BASELINE?r:PR_BASELINE;};
 const PR_BASELINE="2026-08-30"; // この日以降の記録だけを↑判定・提案の基準にする（過去はリセット）
 // 施術（クールスカルプティング等）の候補ボタン
@@ -1523,13 +1571,54 @@ const app={
   // merged exercise list for a part = built-in menu + user custom
   // 一覧＝その日にやる種目（ex）＋この日はやらない種目（off・折りたたみ）＋端末で追加した種目（customEx）。記録はどれも同じ
   stdEx(idx){return MENU[idx].ex.concat(MENU[idx].off||[]);},
-  partEx(idx){const p=MENU[idx].part;return this.stdEx(idx).concat((DB.customEx&&DB.customEx[p])||[]);},
+  partEx(idx){const p=MENU[idx].part;const base=this.stdEx(idx).concat((DB.customEx&&DB.customEx[p])||[]);
+    const have=new Set(base.map(e=>exNm(e.n)));const ext=[];
+    const add=n=>{if(n&&!have.has(exNm(n))){have.add(exNm(n));ext.push({n,t:"筋群別の一覧から追加（この日だけここに表示）",extra:true});}};
+    ((this._extra||{})[p]||[]).forEach(add);
+    const s=DB.training.find(x=>x.date===todayStr());if(s)s.exercises.forEach(e=>{if(e.part===p&&e.sets&&e.sets.length)add(e.name);});
+    return ext.length?base.concat(ext):base;},
+  // ---- 筋群別（優先順）----
+  mgOf(name){const n=exNm(name);for(const g of MG_PRIORITY)if(g.ex.includes(n))return g;if(MG_OTHER.ex.includes(n))return MG_OTHER;
+    for(const g of MG_PRIORITY)if(g.kw&&g.kw.test(n))return g;return MG_OTHER;},
+  mgWeek(){const wk=this.weekKey(todayStr());const g={},x={};DB.training.forEach(s=>{if(this.weekKey(s.date)!==wk)return;
+      (s.exercises||[]).forEach(e=>{const c=(e.sets||[]).filter(st=>st.w||st.r).length;if(!c)return;const k=this.mgOf(e.name).k;g[k]=(g[k]||0)+c;const n=exNm(e.name);x[n]=(x[n]||0)+c;});});return {g,x};},
+  mgToday(){const s=DB.training.find(x=>x.date===todayStr());const r={main:false,sub:false};if(s)s.exercises.forEach(e=>{if(!(e.sets&&e.sets.length))return;if(this.mgOf(e.name).main)r.main=true;else r.sub=true;});return r;},
+  mgUnmet(){const w=this.mgWeek().g;return MG_PRIORITY.filter(g=>g.main&&(w[g.k]||0)<g.min);},
+  // メインが未達のままサブだけ記録しようとした時の一言（止めない・1日1回）
+  mgNudge(name){if(MENU[this.partIdx].trainer||this.mgOf(name).main||this._mgWarned===todayStr())return;
+    const u=this.mgUnmet();if(!u.length||this.mgToday().main)return;this._mgWarned=todayStr();
+    setTimeout(()=>this.toast("メイン（"+u.map(g=>g.label).join("・")+"）が今週まだ目標未満です"),1800);},
+  mgNames(){const all=new Map();const put=n=>{const k=exNm(n);if(k&&!all.has(k))all.set(k,n);};
+    MENU.forEach(m=>m.ex.concat(m.off||[]).forEach(e=>put(e.n)));Object.values(DB.customEx||{}).forEach(a=>(a||[]).forEach(e=>put(e.n)));
+    const last={};DB.training.forEach(s=>(s.exercises||[]).forEach(e=>{put(e.name);const k=exNm(e.name);if(!last[k]||s.date>last[k])last[k]=s.date;}));
+    const by={};[...MG_PRIORITY,MG_OTHER].forEach(g=>by[g.k]=g.ex.slice());
+    [...all.keys()].forEach(k=>{const g=this.mgOf(k);if(!g.ex.includes(k))by[g.k].push(k);}); // 一覧に無い種目は自動振り分けで末尾へ（消さない）
+    return {by,all,last};},
+  mgPanel(){const W=this.mgWeek(),N=this.mgNames();const cur=new Set(this.partEx(this.partIdx).map(e=>exNm(e.n)));this._mgList=[];
+    const badge=g=>{if(g.noTarget)return `<span class="mgbadge over">今週 ${W.g[g.k]||0} セット</span>`;const n=W.g[g.k]||0;const tg=g.min===g.max?g.max:g.min+"〜"+g.max;
+      return `<span class="mgbadge ${n<g.min?"under":n>g.max?"over":""}">今週 ${n} / 目標 ${tg} セット</span>`;};
+    const chips=g=>'<div class="mgchips">'+N.by[g.k].map(n=>{const i=this._mgList.push(n)-1;const st=g.star===n;
+      return `<button class="mgchip${st?" star":""}${cur.has(n)?" here":""}" onclick="app.mgPick(${i})">${st?"★ ":""}${n}${W.x[n]?`<small>${W.x[n]}</small>`:""}</button>`;}).join("")+'</div>';
+    const head=g=>`<div class="mgt"><span class="mgrank">【${g.rank}】</span>${g.label}${g.note?`<span class="mgnote">※${g.note}</span>`:""}${badge(g)}</div>`;
+    const u=this.mgUnmet(),td=this.mgToday();
+    let h=(u.length&&td.sub&&!td.main&&!MENU[this.partIdx].trainer)?`<div class="mgwarn">メイン（${u.map(g=>g.label).join("・")}）が今週まだ目標未満です。今日はサブだけの記録になっています。</div>`:"";
+    h+='<div class="mghd">メイン</div>'+MG_PRIORITY.filter(g=>g.main).map(g=>`<div class="mgg">${head(g)}${chips(g)}</div>`).join("");
+    h+='<div class="mghd" style="margin-top:10px;">サブ</div>'+MG_PRIORITY.filter(g=>!g.main).concat(N.by.other.length?[MG_OTHER]:[]).map(g=>
+      `<details class="mgg"${this._mgOpen&&this._mgOpen[g.k]?" open":""} ontoggle="app.mgTog('${g.k}',this.open)"><summary>${head(g)}</summary>${chips(g)}</details>`).join("");
+    return h+'<div class="mghint">種目名を押すと、その記録欄へ移動します（今日のメニューに無い種目は、この日だけ下に追加）。色つきは今日のメニューにある種目、数字は今週のセット数。★＝推奨主種目。</div>';},
+  mgTog(k,o){(this._mgOpen=this._mgOpen||{})[k]=o;},
+  mgPick(i){const n=(this._mgList||[])[i];if(!n)return;const p=MENU[this.partIdx].part;
+    let ei=this.partEx(this.partIdx).findIndex(e=>exNm(e.n)===n);
+    if(ei<0){const real=this.mgNames().all.get(n)||n;this._extra=this._extra||{};(this._extra[p]=this._extra[p]||[]).push(real);this.renderEx();ei=this.partEx(this.partIdx).findIndex(e=>exNm(e.n)===n);}
+    this.mgNudge(n);const c=document.getElementById("excard-"+ei);if(!c)return;
+    const d=c.closest("details");if(d)d.open=true;c.scrollIntoView({behavior:"smooth",block:"center"});c.classList.add("mgflash");setTimeout(()=>c.classList.remove("mgflash"),1600);},
   isOff(idx,ei){return ei>=MENU[idx].ex.length&&ei<this.stdEx(idx).length;},
   isCustom(idx,ei){const p=MENU[idx].part;const base=this.stdEx(idx).length;return ei>=base?((DB.customEx&&DB.customEx[p])||[])[ei-base]:null;},
   renderEx(){const list=this.partEx(this.partIdx),wrap=document.getElementById("exList");wrap.innerHTML="";
     const sess=this.todaySession(false);
     // 11月コンテスト・弱点強化メニュー（上部・表示のみ）
     const M=MENU[this.partIdx];
+    const mg=document.createElement("div");mg.className="card mgbox";mg.innerHTML=this.mgPanel();wrap.appendChild(mg);
     if(M.rec&&M.rec.length){
       const recDiv=document.createElement("div");recDiv.className="card recbox";
       recDiv.innerHTML=`<div class="rechd">🔥 増量期（12月〜）バックポーズ・腕 強化メニュー${M.trainer?" ／ トレーナー合同":" ／ 6メニューをローテーション"}</div>
@@ -1539,7 +1628,7 @@ const app={
       wrap.appendChild(recDiv);
     }
     let offBox=null;
-    list.forEach((ex,ei)=>{const card=document.createElement("div");card.className="card";
+    list.forEach((ex,ei)=>{const card=document.createElement("div");card.className="card";card.id="excard-"+ei;
       const isOff=this.isOff(this.partIdx,ei);
       if(isOff&&!offBox){offBox=document.createElement("details");offBox.className="offbox";offBox.innerHTML=`<summary>この日はやらない種目（${(MENU[this.partIdx].off||[]).length}）── 記録は残る・ここからも入力できる<span class="offlegend"><i class="lg other"></i>別部位（代替にならない・追加のみ）　<i class="lg no"></i>やらない　※混雑時の代替になる種目は上の一覧に緑で表示</span></summary>`;}
       const last=this.lastTr(ex.n);let prev="";
@@ -1637,7 +1726,7 @@ const app={
     document.getElementById("r-"+ei).value="";document.getElementById("rir-"+ei).value="";
     if(document.getElementById("memo-"+ei))document.getElementById("memo-"+ei).value="";
     this.renderEx();this.renderTodayRecord();this.toast(ex.n.replace("★","")+" を記録 ✓");
-    this.noteSet(ex);this.startRest(ex);this.aiAdvise(ei,false);},
+    this.noteSet(ex);this.startRest(ex);this.aiAdvise(ei,false);this.mgNudge(ex.n);},
   showHistory(exName){
     const days=DB.training.filter(s=>s.exercises.some(e=>e.name===exName&&e.sets.some(st=>st.w||st.r)))
       .sort((a,b)=>a.date<b.date?1:-1);
