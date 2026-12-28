@@ -443,7 +443,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-23（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-29（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -2062,11 +2062,13 @@ const app={
   // ---- nutrition (Health Auto Export / 手入力) ----
   // HAE JSON → [{date,kcal,p,f,c,fiber,salt,steps,amWt,amWtTime,amWtSrc}]。日付は書き出しファイルの "YYYY-MM-DD HH:MM:SS +0900" の先頭10文字（0時区切り）をそのまま使う
   parseHAE(obj){const days={};const day=d=>days[d]||(days[d]={date:d});
-    const wts={};
+    const wts={};const pts={}; // 同じ日のファイルが Drive に2つある（同名の重複）と同じ時刻の値が2回来る。足さずに大きい方だけ使う（2026-12-29）
     (obj.data.metrics||[]).forEach(m=>{const key=HAE_MAP[m.name];if(!key||!Array.isArray(m.data))return;
       m.data.forEach(pt=>{if(!pt||typeof pt.date!=="string"||typeof pt.qty!=="number"||!isFinite(pt.qty))return;const d=pt.date.slice(0,10),t=pt.date.slice(11,16);
-        if(key==="weight"){(wts[d]||(wts[d]=[])).push({t,q:pt.qty,src:pt.source||""});return;}
-        const r=day(d);r[key]=(r[key]||0)+pt.qty;if(key==="steps"&&(!r.dataAt||t>r.dataAt))r.dataAt=t;});});
+        if(key==="weight"){const a=wts[d]||(wts[d]=[]);if(!a.some(w=>w.t===t&&Math.abs(w.q-pt.qty)<0.005))a.push({t,q:pt.qty,src:pt.source||""});return;}
+        const r=day(d);const id=key+"|"+pt.date+"|"+(pt.source||"");const seen=pts[id];
+        if(seen!=null){const dp=r._dup||(r._dup={});dp[key]=(dp[key]!=null?dp[key]:(r[key]||0))+pt.qty;const add=Math.max(0,pt.qty-seen);r[key]+=add;pts[id]=seen+add;}
+        else{pts[id]=pt.qty;r[key]=(r[key]||0)+pt.qty;if(r._dup&&r._dup[key]!=null)r._dup[key]+=pt.qty;}if(key==="steps"&&(!r.dataAt||t>r.dataAt))r.dataAt=t;});});
     Object.keys(days).forEach(d=>{const r=days[d];
       if(r.sodium!=null){r.salt=Math.round(r.sodium*2.54/1000*10)/10;delete r.sodium;} // 食塩相当量(g)=Na(mg)×2.54÷1000
       if(r.steps!=null)r.steps=Math.round(r.steps);
@@ -2078,6 +2080,20 @@ const app={
       const am=all.filter(w=>w.t>="04:00"&&w.t<"12:00");if(!am.length)return;
       r.amWt=Math.round(am[0].q*10)/10;r.amWtTime=am[0].t;r.amWtSrc=am[0].src;});
     return Object.values(days).sort((a,b)=>a.date<b.date?-1:1);},
+  // 自動同期の読み直し（2026-12-29）：体重計アプリ・カロミルは数日遅れて書き込むことがあるので、14日前まで読み直す。
+  // 最近の日（recentFrom 以降）は従来どおり上書き。それより前の日は「空欄を埋める・途中までの値を増えた値に替える・二重に足した値を直す」だけ
+  lateMerge(recs,recentFrom){return recs.map(r=>{const dup=r._dup||{};const o=Object.assign({},r);delete o._dup;if(!recentFrom||r.date>=recentFrom)return o;
+      const ex=DB.nutrition.find(x=>x.date===r.date);if(!ex)return o;
+      const newer=(k,tol)=>r[k]!=null&&(ex[k]==null||r[k]>ex[k]+tol||(dup[k]!=null&&r[k]<ex[k]-tol&&Math.abs(ex[k]-dup[k])<=tol));
+      if(!newer("kcal",1))["kcal","p","f","c","fiber","salt"].forEach(k=>{if(ex[k]!=null)delete o[k];});
+      if(!newer("steps",1)){delete o.steps;delete o.dataAt;}
+      if(ex.amWt!=null)["amWt","amWtTime","amWtSrc"].forEach(k=>delete o[k]);
+      if(ex.wts&&r.wts&&ex.wts.length>=r.wts.length)delete o.wts;
+      return o;});},
+  // 食事・体重が2日以上届いていないとき、最後に届いた日を知らせる
+  lateNote(){const lim=this.addDays(todayStr(),-2);const last=f=>[...DB.nutrition].filter(x=>x.date<=todayStr()&&f(x)).map(x=>x.date).sort().pop();
+    const a=[["食事",last(x=>x.kcal!=null)],["体重",last(x=>x.amWt!=null||(x.wts&&x.wts.length))]].filter(([n,d])=>d&&d<lim).map(([n,d])=>`${n}は ${d.slice(5)} を最後に届いていません`);
+    return a.length?"　⚠ "+a.join("・"):"";},
   // 取込：同じ日付は与えられた項目を上書き、無い項目と「記録漏れ」フラグは保持。NUTRI_CALC_FROM より前の新規日は記録漏れ扱いで入れる
   importNutrition(recs){const cnt={days:0,kcal:0,steps:0,amWt:0,dates:[]};
     recs.forEach(r=>{if(!r||!/^\d{4}-\d{2}-\d{2}$/.test(r.date))return;
@@ -2325,8 +2341,8 @@ const app={
     document.getElementById("syncUrl").value=url;
     const c=this.syncCfg();Object.assign(c,{url,key,auto});if(!url){delete c.last;delete c.lastMsg;delete c.lastErr;}this.saveSyncCfg(c);this.renderSync();this.toast(url?"自動同期の設定を保存 ✓":"自動同期を解除しました");},
   async copyGas(){try{await navigator.clipboard.writeText(GAS_CODE);this.toast("コードをコピーしました ✓ Apps Script に貼り付けてください");}catch(e){const g=document.getElementById("gasCode");const r=document.createRange();r.selectNodeContents(g);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);this.toast("コードを選択しました。長押しでコピーを");}},
-  // since＝手元の最新日の2日前から（当日ファイルの作り直しに備えて少し重ねる）。初回は全部
-  syncSince(){const ds=DB.nutrition.map(x=>x.date).filter(d=>d<=todayStr()).sort();return ds.length?this.addDays(ds[ds.length-1],-2):"";},
+  // since＝手元の最新日の14日前から（遅れて届く食事・体重を拾うため）。初回は全部
+  syncSince(back){const ds=DB.nutrition.map(x=>x.date).filter(d=>d<=todayStr()).sort();return ds.length?this.addDays(ds[ds.length-1],-(back||14)):"";},
   async syncNow(silent){const c=this.syncCfg();if(!c.url||!c.key){if(!silent){this.syncStatus("URL と合言葉を入れて「設定を保存」してください","err");this.toast("自動同期が未設定です");}return;}
     if(this._syncing)return;this._syncing=true;this.syncStatus("同期中…");
     const since=this.syncSince();const q=c.url+"?key="+encodeURIComponent(c.key)+(since?"&since="+since:"")+"&_="+Date.now();
@@ -2335,10 +2351,10 @@ const app={
       try{o=JSON.parse(txt);}catch(e){throw new Error(res.ok?"返ってきた内容がJSONではありません（デプロイのアクセスを「全員」にしているか確認）":"HTTP "+res.status);}
       if(o.error)throw new Error(o.error==="unauthorized"?"合言葉が一致しません（KEY を確認）":o.error);
       if(!o.data||!Array.isArray(o.data.metrics))throw new Error("形式が違います");
-      r=this.importNutrition(this.parseHAE(o));persist();
+      r=this.importNutrition(this.lateMerge(this.parseHAE(o),this.syncSince(2)));persist();
       const files=(o.files||[]).length;const last=files?o.files[o.files.length-1].slice(5):"";
       const lastRec=[...DB.nutrition].filter(x=>x.dataAt).sort((a,b)=>a.date<b.date?1:-1)[0];
-      msg=`同期 ✓ ${new Date().toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}　ファイル ${files}件${last?"（〜"+last+"）":""}${lastRec?"　データは "+lastRec.date.slice(5)+" "+lastRec.dataAt+" 時点まで":""} ／ 栄養 ${r.kcal}日・歩数 ${r.steps}日・朝体重 ${r.amWt}日`;}
+      msg=`同期 ✓ ${new Date().toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}　ファイル ${files}件${last?"（〜"+last+"）":""}${lastRec?"　データは "+lastRec.date.slice(5)+" "+lastRec.dataAt+" 時点まで":""} ／ 栄養 ${r.kcal}日・歩数 ${r.steps}日・朝体重 ${r.amWt}日${this.lateNote()}`;}
     catch(e){err=true;msg="同期エラー："+(e&&e.message?e.message:String(e))+(/Failed to fetch|Load failed|NetworkError/.test(String(e&&e.message))?"（通信できません。URL・ネット接続・アクセス「全員」を確認）":"");}
     this._syncing=false;Object.assign(c,{last:Date.now(),lastMsg:msg,lastErr:err});this.saveSyncCfg(c);this.syncStatus(msg,err?"err":"ok");
     if(!silent||err)this.toast(err?"同期に失敗しました":"自動同期 ✓");else if(r&&r.days)this.toast(`自動同期 ✓ ${r.days}日分を更新`);
