@@ -332,6 +332,8 @@
   .mgbox details.mgg[open]>summary .mgt:before{content:"▾";}
   .mgbox .mgwarn{font-size:11.5px;color:#b3392b;background:#fdf1ee;border-radius:8px;padding:6px 9px;margin-bottom:6px;}
   .mgbox .mghint{font-size:10.5px;color:#8a8270;margin-top:4px;}
+  .recgo{background:none;border:none;margin:0;padding:4px 0;font:inherit;color:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;cursor:pointer;}
+  [id^="excard-"]{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 70px);}
   .card.mgflash{box-shadow:0 0 0 3px #e8a35c;}
   .recbox .rechd{font-size:13px;font-weight:800;color:var(--orange-d);margin-bottom:5px;}
   .recbox .recnote{font-size:11.5px;color:#7a5a2e;line-height:1.5;margin-bottom:9px;}
@@ -443,7 +445,7 @@
     <div class="t">ANZU · TRT & TRAINING TRACKER</div>
     <h1>統合トラッカー</h1>
     <div class="date" id="today"></div>
-    <div class="ver">アプリの版：2026-12-29（新しい版が出たらこの日付が変わります）</div>
+    <div class="ver">アプリの版：2026-12-31（新しい版が出たらこの日付が変わります）</div>
   </header>
   <div class="tabs">
     <button class="on" data-tab="log">トレ</button>
@@ -1610,8 +1612,14 @@ const app={
   mgPick(i){const n=(this._mgList||[])[i];if(!n)return;const p=MENU[this.partIdx].part;
     let ei=this.partEx(this.partIdx).findIndex(e=>exNm(e.n)===n);
     if(ei<0){const real=this.mgNames().all.get(n)||n;this._extra=this._extra||{};(this._extra[p]=this._extra[p]||[]).push(real);this.renderEx();ei=this.partEx(this.partIdx).findIndex(e=>exNm(e.n)===n);}
-    this.mgNudge(n);const c=document.getElementById("excard-"+ei);if(!c)return;
-    const d=c.closest("details");if(d)d.open=true;c.scrollIntoView({behavior:"smooth",block:"center"});c.classList.add("mgflash");setTimeout(()=>c.classList.remove("mgflash"),1600);},
+    this.mgNudge(n);this.goCard(ei,"center");},
+  // 種目の記録カードへ移動して一瞬光らせる
+  goCard(ei,block){const c=document.getElementById("excard-"+ei);if(!c)return;
+    const d=c.closest("details");if(d)d.open=true;c.scrollIntoView({behavior:"smooth",block:block||"start"});c.classList.add("mgflash");setTimeout(()=>c.classList.remove("mgflash"),1600);},
+  // 強化メニューの種目名 → 下の記録カードへのリンク（「A／B／C」は1つずつ押せる。該当カードが無い名前はただの文字）
+  recLink(n){const L=this.partEx(this.partIdx),at=x=>L.findIndex(e=>exNm(e.n)===exNm(x));
+    const a=(x,i)=>i<0?x:`<button type="button" class="recgo" onclick="app.goCard(${i})">${x}</button>`;
+    const i=at(n);return i>=0?a(n,i):n.split("／").map(x=>a(x,at(x))).join("／");},
   isOff(idx,ei){return ei>=MENU[idx].ex.length&&ei<this.stdEx(idx).length;},
   isCustom(idx,ei){const p=MENU[idx].part;const base=this.stdEx(idx).length;return ei>=base?((DB.customEx&&DB.customEx[p])||[])[ei-base]:null;},
   renderEx(){const list=this.partEx(this.partIdx),wrap=document.getElementById("exList");wrap.innerHTML="";
@@ -1623,8 +1631,8 @@ const app={
       const recDiv=document.createElement("div");recDiv.className="card recbox";
       recDiv.innerHTML=`<div class="rechd">🔥 増量期（12月〜）バックポーズ・腕 強化メニュー${M.trainer?" ／ トレーナー合同":" ／ 6メニューをローテーション"}</div>
         <div class="recnote">${M.recNote||""}</div>
-        ${M.rec.map((r,i)=>`<div class="recrow${M.ex.some(e=>e.main&&!e.alt&&r.n.replace("★","").startsWith(e.n.replace("★","")))?" main":""}"><span class="recn">${i+1}. ${r.n}</span><span class="recs">${r.s}</span></div>`).join("")}
-        <div class="rechint">◆ 紺＝主種目（ストレートセット・${M.rest?Math.round(M.rest/60):2}分休憩・ここで重量を伸ばす）　緑＝混雑時の代替　↓ 下の登録種目に記録します。</div>`;
+        ${M.rec.map((r,i)=>`<div class="recrow${M.ex.some(e=>e.main&&!e.alt&&r.n.replace("★","").startsWith(e.n.replace("★","")))?" main":""}"><span class="recn">${i+1}. ${this.recLink(r.n)}</span><span class="recs">${r.s}</span></div>`).join("")}
+        <div class="rechint">◆ 紺＝主種目（ストレートセット・${M.rest?Math.round(M.rest/60):2}分休憩・ここで重量を伸ばす）　緑＝混雑時の代替　↓ 種目名を押すと、下の記録欄へ移動します。</div>`;
       wrap.appendChild(recDiv);
     }
     let offBox=null;
